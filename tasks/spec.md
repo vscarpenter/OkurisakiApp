@@ -1,6 +1,6 @@
 # Phase 4 spec: release version 1 with Sparkle
 
-Approved by Vinny on Nov. 27, 2026: ship version 1 as a Developer ID download from okurisaki.com, add Sparkle before shipping, use Sparkle's default update prompt, and create the update signing key. This reverses two kickoff items: automatic updates were a version 1 non-goal, and version 1 made no network calls. ADR 0003 records the change. The kickoff's open-source items (license, contributing guide, changelog, `Local.xcconfig.example`, GitHub Actions, README) are out of this spec.
+Approved by Vinny on Nov. 27, 2026, with the three changes marked "after review" confirmed later that day: ship version 1 as a Developer ID download from okurisaki.com, add Sparkle before shipping, use Sparkle's default update prompt, and create the update signing key. This reverses two kickoff items: automatic updates were a version 1 non-goal, and version 1 made no network calls. ADR 0003 records the change. The kickoff's open-source items (license, contributing guide, changelog, `Local.xcconfig.example`, GitHub Actions, README) are out of this spec.
 
 ## Goal
 

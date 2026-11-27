@@ -105,7 +105,7 @@ Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4
 - Vinny's approval of Phase 3 accepted it as built. Its naming check and manual checklist moved to the pre-publish gate.
 - The release notarizes with a notarytool profile already stored for Vinny's team. Its name stays out of the repo.
 - `scripts/release.sh` isn't executable, because the harness refused `chmod +x`. It runs as `sh scripts/release.sh`.
-- The review fixes changed the spec in three places, listed for Vinny to confirm: the download switch, a notice whenever the app isn't in front, and the `release.sh` staging and test-build rules.
+- The review fixes changed the spec in three places: the download switch, a notice unless the app is in front and Sparkle would show the window right away, and the `release.sh` staging and test-build rules. Vinny confirmed all three on Nov. 27, 2026 (dashboard Q20).
 
 ## Resuming From Here
 
@@ -113,5 +113,5 @@ Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4
 - Next: the two re-reviews, the checkpoint commits, then the real 1.0.0 build into the site checkout and the pre-publish gate.
 - Installed now: a Debug build of 1.0.0 (build 2) from the current tree, with its test `SU` defaults deleted. The notice test may have left an "Okurisaki 1.0.1 is available" notification in Notification Center.
 - Blockers: the pre-publish gate and publishing, both Vinny's.
-- Needs decision: the three spec changes from the review (dashboard Q20), relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, and I8 with the `AGENTS.md` update.
+- Needs decision: relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, I8 with the `AGENTS.md` update, and Q20 when Vinny kept all three spec changes.
 - The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.

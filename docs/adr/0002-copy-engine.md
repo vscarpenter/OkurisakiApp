@@ -1,6 +1,6 @@
 # ADR 0002: The copy engine claims names instead of retrying a copy
 
-- Status: proposed. It's accepted when Vinny approves the Phase 3 checkpoint.
+- Status: accepted. Vinny approved the Phase 3 checkpoint on Nov. 27, 2026.
 - Date: Nov. 27, 2026
 - Tested on: macOS 27.2.1 (26B131), Xcode 27.2, Swift 6.4.2, Apple M4 Pro
 

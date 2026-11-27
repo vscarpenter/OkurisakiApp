@@ -90,6 +90,20 @@ Finder picked up every relaunched extension on its own, including pid 92296, whi
 
 When a click launches the host, AppKit delivers the URL before `applicationDidFinishLaunching(_:)`. The host's log shows the request first and "Okurisaki started" second. The host must not depend on setup in `applicationDidFinishLaunching(_:)` to handle a request.
 
+## Phase 2 results
+
+Vinny ran the Phase 2 checks on Nov. 26, 2026, against the same Mac and the Apple Development build.
+
+| Check | Result | Evidence |
+|---|---|---|
+| A change in settings reaches the Finder menu | No Finder restart needed | The extension reads `destinations.json` on every right-click. Vinny renamed "files" to "STATIC FILES," and the next right-click showed the new name. Finder was never restarted |
+| A disabled item survives Finder's copy of the menu | Survives | The submenu turns off `autoenablesItems`. Photos showed grayed out in Send To (Vinny's screenshot; the menu was built at 22:20:10 with 1 disabled item) |
+| The extension resolves the host's bookmark | Yes | At 22:19:36 the sandboxed extension resolved the bookmark for Photos, which Vinny had renamed to Photos 2. It found the folder and kept the item enabled. The host's stored path stayed old until 22:19:40, so the extension did this alone |
+| A bookmark that follows its folder into the Trash | Counts as missing | At 22:20:10 the bookmark resolved into the Trash, and the extension disabled the item |
+| Opening the running app again | Shows a window | `open` on the running host, with its window closed, brought settings back at 22:18:25 |
+
+The host makes an ordinary bookmark, not a security-scoped one, because it isn't sandboxed. The sandboxed extension can still resolve it. A resolved bookmark came back stale each time, and the extension can't refresh it, because only the host writes the store. The host refreshes bookmarks at launch, when settings open, when it becomes active, and before it validates a request. Phase 2 tested a rename with the host running in the background, not quit. A Nov. 27 re-check renamed Inbox with the host quit, but the host relaunched before the next right-click. Its launch refresh updated the path at 00:41:54, and the menu kept Inbox enabled. The menu never asks the host, so a quit host should behave the same, but no test has shown it yet.
+
 ## Consequences
 
 - An App Store edition isn't possible with this design. The store requires a sandbox, and the sandboxed extension can't read the files Finder hands it. A sandboxed edition would need another way to gain access, such as an open panel, which is out of scope for version 1. Version 1 ships outside the store with Developer ID, as planned.
@@ -105,3 +119,6 @@ When a click launches the host, AppKit delivers the URL before `applicationDidFi
 ## Open items
 
 - Two forged-request cases are untested. One is a third-party app without Full Disk Access, since Script Editor is an Apple app with a private prompting entitlement. The other is a tool that claims Okurisaki's group under another signature. The plan's Shared state section says macOS 15 shows a prompt for that, which a user could click through. I'd run both before Phase 3 builds the copy engine on this decision. These results come from the Apple Development build on macOS 27.2.1, and Phase 4 repeats the test on the Developer ID build.
+- The sidebar icon recheck from the Results table didn't run in Phase 2. It needs the extension switched off and Finder restarted, which closes Vinny's Finder windows.
+- A rename with the host quit is still unobserved. The test is to quit the host, rename a destination's folder, then right-click before reopening the host. The extension should log a second bookmark check that finds the folder.
+- On Nov. 27 at 00:38:01, a Send To click named a file inside the OneDrive folder. The Consequences above list OneDrive as a known limit, where Finder Sync menus never appear. How the click reached that file is unknown, so I'd check it before the README names the limit.

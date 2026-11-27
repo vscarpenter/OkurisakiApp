@@ -40,10 +40,11 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
   func showSettings() {
     destinations.refreshLocations()
+    setup.refresh()
     let window =
       settingsWindow
       ?? makeWindow(
-        title: "Okurisaki Settings", content: SettingsView(model: destinations),
+        title: "Okurisaki Settings", content: SettingsView(model: destinations, setup: setup),
         autosaveName: "Settings")
     settingsWindow = window
     present(window)

@@ -37,6 +37,8 @@ targets:
       - target: OkurisakiFinder
       - package: OkurisakiKit
         product: OkurisakiKit
+      - package: OkurisakiKit
+        product: CopyEngine
   OkurisakiFinder:
     type: app-extension
     platform: macOS
@@ -70,5 +72,6 @@ schemes:
       config: Debug
       targets:
         - package: OkurisakiKit/OkurisakiKitTests
+        - package: OkurisakiKit/CopyEngineTests
     archive:
       config: Release

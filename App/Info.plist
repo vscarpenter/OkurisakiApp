@@ -37,8 +37,18 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Okurisaki copies the items you send to and from your Desktop folder.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Okurisaki copies the items you send to and from your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Okurisaki copies the items you send to and from your Downloads folder.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Okurisaki copies the items you send to and from network drives.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Okurisaki copies the items you send to and from removable drives.</string>
 	<key>OkurisakiAppGroup</key>
 	<string>$(OKURISAKI_APP_GROUP)</string>
 </dict>

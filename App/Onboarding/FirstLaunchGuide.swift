@@ -51,6 +51,13 @@ struct FirstLaunchGuide: View {
       extensionStep
       notificationStep
       destinationStep
+      Text(
+        "The first time you send something from Desktop, Documents, or Downloads, macOS asks "
+          + "whether Okurisaki can open that folder. Choose Allow, so the copy can go ahead."
+      )
+      .font(.callout)
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
       HStack {
         Spacer()
         Button("Done", action: finish)

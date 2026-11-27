@@ -1,5 +1,7 @@
 import AppKit
+import CopyEngine
 import OkurisakiKit
+import UserNotifications
 
 /// Receives `okurisaki://` URLs from the Finder extension, whether they launched the
 /// app or reached it while it was running. It also decides which window, if any, a
@@ -15,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   override init() {
     services = Services.make()
     super.init()
+    // Before launch finishes, so a notification click that launches the app reaches it.
+    UNUserNotificationCenter.current().delegate = services?.notifier
   }
 
   // The menu goes in before launch finishes, because a launch URL from "Edit
@@ -25,9 +29,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     Log.requests.notice("Okurisaki started")
+    // A launch URL has already taken its request file, so the sweep can't remove it.
+    services?.handler.sweepInbox()
     // AppKit delivers a launch URL before this point, so a launch from a Finder click
-    // has already been handled and needs no window.
-    guard !openedForURL, !UserDefaults.standard.bool(forKey: Self.skipLaunchWindowKey) else {
+    // has already been handled and needs no window. A launch from a notification click
+    // needs none either, because the click shows Finder. This key marks only that
+    // launch, unlike `launchIsDefaultUserInfoKey`, which saved window state also clears.
+    let isNotificationLaunch =
+      notification.userInfo?[NSApplication.launchUserNotificationUserInfoKey] != nil
+    guard !isNotificationLaunch, !openedForURL,
+      !UserDefaults.standard.bool(forKey: Self.skipLaunchWindowKey)
+    else {
       return
     }
     services?.windows.showLaunchWindow()
@@ -67,15 +79,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct Services {
   let windows: WindowCoordinator
   let handler: RequestHandler
+  let notifier: ResultNotifier
 
   static func make() -> Services? {
     do {
       let group = try AppGroup.fromMainBundle()
       let destinations = DestinationsModel(file: try group.destinationsFile())
       let windows = WindowCoordinator(destinations: destinations)
+      let notifier = ResultNotifier(showSettings: windows.showSettings)
       let handler = RequestHandler(
-        inbox: try group.requestInbox(), destinations: destinations, windows: windows)
-      return Services(windows: windows, handler: handler)
+        inbox: try group.requestInbox(), destinations: destinations, windows: windows,
+        engine: CopyEngine(), notifier: notifier)
+      return Services(windows: windows, handler: handler, notifier: notifier)
     } catch {
       Log.requests.failure("Can't reach the App Group container", error)
       return nil

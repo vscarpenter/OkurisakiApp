@@ -5,6 +5,7 @@ import SwiftUI
 /// rename, and reorder them. Every control works from the keyboard.
 struct SettingsView: View {
   @Bindable var model: DestinationsModel
+  let setup: SetupStatus
 
   @State private var selection = Set<UUID>()
   @State private var isChoosingFolders = false
@@ -17,6 +18,9 @@ struct SettingsView: View {
       } else {
         VStack(spacing: 0) {
           destinationList
+          if setup.notifications == .denied {
+            notificationsOffNote
+          }
           Divider()
           controls
         }
@@ -73,6 +77,19 @@ struct SettingsView: View {
         .allowsHitTesting(false)
       }
     }
+  }
+
+  /// Copies still run with notifications off, so this says where the results went.
+  private var notificationsOffNote: some View {
+    Label(
+      "Notifications are off, so you won't see when a copy finishes or fails. Turn them on in "
+        + "System Settings › Notifications.",
+      systemImage: "bell.slash"
+    )
+    .font(.callout)
+    .foregroundStyle(.secondary)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(8)
   }
 
   private var controls: some View {

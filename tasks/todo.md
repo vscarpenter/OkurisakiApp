@@ -22,9 +22,10 @@ Spec: `tasks/spec.md`. ADR: `docs/adr/0003-sparkle-updates.md`. Vinny approved t
 - [x] Re-review of the app fixes: no BLOCKING or IMPORTANT findings left but I8. Its six NITs are fixed (R1 to R6), with R3 meaning the real 1.0.0 build is the rewritten script's first green run with real tools
 - [ ] Re-review of the site's BLOCKING fixes
 - [ ] Phase 4 checkpoint commits
-- [ ] Real 1.0.0 built with `release.sh` from the committed tree into the site checkout
-- [ ] Pre-publish gate with Vinny (below)
-- [ ] Publish, only with Vinny's approval
+- [x] Real 1.0.0 built with `release.sh` from commit `80c82d6`, into a scratch site while the site re-review ran, so it can be copied into the site checkout afterward. The first run stopped at `hdiutil create` with "Resource busy" and left the site untouched. The same call worked a minute later, so the cause was transient. The rerun at 16:36 passed: both notarizations Accepted, Gatekeeper and the tickets checked on the DMG and the app inside it, and a signed appcast entry. This is the rewritten script's first green run with real tools (R3). DMG SHA-256 `9f64ba082339ed2b271301e2ba61b4d7b29768265b5734b3aa2ab9471642909f`, in `build/release/1.0.0-20261127-163634/`
+- [ ] Copy the DMG, notes, and appcast into the site checkout and commit the appcast on `release-1.0`, after the site re-review
+- [x] Pre-publish gate with Vinny (below), Nov. 27, 2026
+- [ ] Publish: Vinny runs it himself, after the site re-review and the appcast commit on `release-1.0`
 
 ## Pre-publish gate
 
@@ -40,6 +41,14 @@ These need Vinny, because only he can click in Finder and in Sparkle's windows. 
    - Afterward, delete every `SU` key in `dev.vinny.okurisaki` and reinstall 1.0.0 from its DMG. The test 1.0.1 uses build 3, which the real 1.0.1 needs, so a Mac left on it wouldn't be offered the real one.
 5. With notifications for Okurisaki turned off in System Settings, the same recipe opens the update window directly, and it takes focus (dashboard question on whether that's acceptable).
 6. Back up the signing key: `generate_keys --account okurisaki -x <file>`, stored somewhere safe.
+
+Gate results so far, on the real 1.0.0 (build 2), installed from its DMG on Nov. 27, 2026:
+
+- Step 4: passed, apart from Send To. At 16:48:35 a background check posted the notice and opened no window. Vinny clicked it, Sparkle downloaded 1.0.1 at 16:50:07 and relaunched at 16:50:10, and About said 1.0.1. The updated app passed `codesign`, `spctl`, and `stapler`, `pluginkit` listed one registration at 1.0.1, and Finder started the new extension without a restart. Send To after an update isn't confirmed yet.
+- Step 5: passed. With notifications off, the 17:08:28 check posted no notice and opened Sparkle's Software Update window by itself. The front app stayed Vinny's terminal, so the window didn't take focus, and I2 closes as kept. Vinny saw the dialog appear.
+- Afterward, every test `SU` key was deleted and the test server stopped. Vinny reinstalled 1.0.0 from its DMG before step 5, so the test 1.0.1 isn't left installed.
+- Steps 1 to 3 and 6: Vinny reported them complete at about 5:15 PM. A Send To on 1.0.0 at 17:13:32 logged "Copied 1 of 1 items". His settings came out with automatic checks on and automatic downloads off. The key export ran at 17:14:32 and exited 0, and the file isn't in the repo.
+- Send To right after a Sparkle update wasn't run as its own click. What shows the extension survived the update: `pluginkit` listed one registration at 1.0.1, Finder started the new binary at 16:50:10, and Send To worked after the DMG reinstall.
 
 ## Red/green evidence
 
@@ -82,7 +91,7 @@ App findings:
 - I5, no red run for a rejected notarization, and `set -e` could skip the log: fixed. The status decides, whatever notarytool's exit code, with a stub red/green run.
 - I6, no runtime evidence for the notice, and a wrong timing row: fixed. The ADR row is corrected, the notice test ran, and gate step 4 has a recipe that works.
 - I7, two stray extension registrations: fixed. Both unregistered with `pluginkit -r`.
-- I8, `AGENTS.md` still says version 1 makes no network calls: needs Vinny, since agents don't edit `AGENTS.md` uninvited.
+- I8, `AGENTS.md` still said version 1 makes no network calls: fixed. Vinny asked for the update on Nov. 27, 2026, and `AGENTS.md` now describes the Sparkle check and the release commands.
 - Fixed NITs: N1 (a notice unless the app is in front), N2 (switches write only on a click), N3 (values move to the main thread), N4 (the menu item dims while Sparkle is busy), N7 (usage line), N8 (verifies the app inside the DMG), N9 (dirty check covers notes and scripts), N10 (`printf`), N11 (relative `SITE_DIR`), N12 (checks the built version), N13 (pins Sparkle's commit), N16 (no profile name in the repo).
 - N6 is settled by N1: after a notice click, the app is in front, so Sparkle shows the window itself if its launch check finds the update.
 - Declined: N5, because Sparkle's window works without the Dock icon, which is how it always looks for this background app. N14, because dev builds ask before checking, and the notice test used one. N17, because "Install and Relaunch" during a copy ends it the same way Quit does, which is Phase 3 behavior. The dashboard asks Vinny about it.
@@ -104,5 +113,5 @@ Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4
 - Next: the two re-reviews, the checkpoint commits, then the real 1.0.0 build into the site checkout and the pre-publish gate.
 - Installed now: a Debug build of 1.0.0 (build 2) from the current tree, with its test `SU` defaults deleted. The notice test may have left an "Okurisaki 1.0.1 is available" notification in Notification Center.
 - Blockers: the pre-publish gate and publishing, both Vinny's.
-- Needs decision: the `AGENTS.md` network rule (I8), focus with notifications off (I2), relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15).
+- Needs decision: the three spec changes from the review (dashboard Q20), relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, and I8 with the `AGENTS.md` update.
 - The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.

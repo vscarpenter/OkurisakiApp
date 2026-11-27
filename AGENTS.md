@@ -83,12 +83,14 @@ Record evidence or a justified **N/A** for each criterion in Playbook Part 5. Sp
 
 - Stack: Swift 6.4.2 in the Swift 6 language mode with complete concurrency checking. SwiftUI, with AppKit where SwiftUI falls short. macOS 27.0 minimum, Xcode 27.2, and XcodeGen 2.49.0, which generates the project from `project.yml`.
 - Targets: `Okurisaki` (host app, unsandboxed, Developer ID), `OkurisakiFinder` (Finder Sync extension, sandboxed), and the local package `Packages/OkurisakiKit`.
-- Commands: planned in `docs/plan.md` and not yet verified, because Phase 1 creates the project. Confirm each one before relying on it.
-  - generate `xcodegen generate`
-  - build `xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki -configuration Debug build`
-  - test `xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki test`, or `swift test --package-path Packages/OkurisakiKit` for the package alone
+- Commands, verified in Phase 1:
+  - generate `xcodegen generate`, again after adding or removing a source file
+  - build and install `scripts/install-dev.sh`. It builds into `build/DerivedData` and leaves the copy in /Applications as the only registered one. A bare `xcodebuild build` registers its DerivedData copy with `pluginkit`.
+  - build only `xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki -configuration Debug -derivedDataPath build/DerivedData -destination 'platform=macOS' build`
+  - test `xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki -derivedDataPath build/DerivedData -destination 'platform=macOS' test`, or `swift test --package-path Packages/OkurisakiKit` for the package alone. The test action doesn't build the app, so run a build before every commit too.
+  - format `xcrun swift-format format --in-place --recursive App FinderExtension Packages`
   - lint `xcrun swift-format lint --strict --recursive App FinderExtension Packages`
-- Verification tools: `xcodebuild`, `swift test`, `pluginkit -m -v -p com.apple.FinderSync`, `log show`, crash reports in `~/Library/Logs/DiagnosticReports`, the Xcode MCP server, and the manual checklist in `docs/manual-test.md`.
+- Verification tools: `xcodebuild`, `swift test`, `pluginkit -m -v -p com.apple.FinderSync`, `/usr/bin/log show` (in zsh, a bare `log` is a different command), crash reports in `~/Library/Logs/DiagnosticReports` and its `Retired` folder, the Xcode MCP server, and the manual checks in `tasks/todo.md`.
 - Patterns: `docs/plan.md` is the approved architecture and `docs/kickoff.md` holds the scope. Decisions go in `docs/adr/`. Unit tests use Swift Testing. Apply the vinny-voice skill to all prose, including comments and commit messages.
 - Kickoff rules, which override this playbook where they conflict:
   - The first commit went to `main`. Everything after it goes on `build/v1`.

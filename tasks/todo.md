@@ -1,54 +1,31 @@
-Tier: non-trivial. Phase 2 adds a persisted file format, new public package API, two windows, and changes in both targets.
+Tier: non-trivial. Phase 3 adds a package library, file operations that must never overwrite, notifications, and changes to the host's launch path.
 
-# Phase 2: destinations and settings
+# Phase 3: the copy engine
 
-Spec: `tasks/spec.md`. Vinny approved Phase 2 up front on Nov. 26, 2026, including the checkpoint commits on `build/v1`. Pushing still needs his approval. The Phase 1 plan and review record are in commit `c5ac024`.
+Spec: `tasks/spec.md`. Vinny approved Phase 3 end to end on Nov. 27, 2026, including the checkpoint commits on `build/v1`. Pushing still needs his approval. The Phase 2 plan and review record are in commit `f096ef7`.
 
 - [x] Write `tasks/spec.md` and this plan
-- [x] Dashboard for Phase 2
-- [x] OkurisakiKit: `Destination` and `DestinationStore`, test-first
-- [x] OkurisakiKit: `RequestValidator`, test-first
-- [x] Extension: menu from the store, missing destinations disabled, bookmark probe, private titles, probes removed
-- [x] Host: destinations model, settings window, main menu, activation policy
-- [x] Host: first-launch guide and launch behavior
-- [x] Host: validate requests against the store; `okurisaki://settings` opens settings
-- [x] `scripts/install-dev.sh`: no window on its launch, explicit destination. AGENTS.md commands marked verified
-- [x] Generate, build, test, lint, and install (build with no warnings; `xcodebuild test` and `swift test` 39 of 39; lint clean; sole registration; extension pid 10745 from /Applications; the install's launch opened no window)
-- [x] Manual checks with Vinny (below)
-- [x] Independent review, fixes, and one re-review of any BLOCKING fix
-- [x] Re-checks with Vinny on the final build (below)
+- [x] Dashboard for Phase 3
+- [ ] Finder naming check with Vinny, in `build/manual-test/naming`. Moved to Phase 4's pre-publish gate
+- [x] `CopyEngine` library and test target in the package
+- [ ] `CopyNamer`, test-first (done), then adjusted to Finder's rules (waits on the naming check)
+- [x] `CopyEngine`: copy, collisions, destination problems, item failures, links, packages, placeholders, volume, and names, test-first
+- [x] `CopySummary`, test-first
+- [x] `RequestInbox.sweep` and the validator's broken-link fix, test-first
+- [x] Timing: a same-volume clone and 5 GB into a temporary disk image
+- [x] exFAT, FAT32, and HFS+ in temporary disk images. This found and fixed a race that let two batches replace each other's copies on exFAT and FAT32
+- [x] Host: copy each validated request, notify, reveal on click, sweep at launch, no window on a notification launch
+- [x] Host: settings note when notifications are off, the guide's privacy line, and Info.plist usage text
+- [x] Generate, build, test, lint, and install
+- [x] `docs/manual-test.md` and `scripts/make-test-fixtures.sh`. The auto-mode classifier blocked my run of the script, so Vinny runs it as the checklist's second step. He ran it on Nov. 27 at 08:44 Central, and every item came out right: the 255-byte name, `locked.txt` at `000`, `Read Only` at `555`, 1,000 files in `Many`, and the deny-delete ACL on `Shared`
 - [x] ADR and lessons
-- [x] Final verification: 58 tests in 9 suites under `swift test` and `xcodebuild test`, strict lint clean, no source newer than the installed build, and a sole registration from /Applications
+- [x] Independent review, fixes, and one re-review of any BLOCKING fix
+- [ ] Manual checklist with Vinny. Moved to Phase 4's pre-publish gate, run on the 1.0.0 release build
 - [x] Checkpoint report and commits
 
-## Manual checks
+## Before manual tests
 
-Test destinations live under `build/manual-test/` in the repo.
-
-| Check | Criterion | Result |
-|---|---|---|
-| The guide appears on first launch, shows the extension state, and updates after a trip to System Settings | 7 | Pass, Vinny reports. Done set `FirstLaunchGuideFinished`. The logs can't confirm the live update: Finder's extension, pid 10745, built menus at 22:15:35 and 22:19:36, so it never relaunched. The other extension processes started near the host's open panels |
-| Add with the button and by dragging; adding a listed folder selects its row | 3 | Pass, Vinny reports. The store gained posts, Inbox, Archive, and Photos; an open panel closed at 22:19:02 |
-| Rename in place, then right-click in Finder: the new label shows with no Finder restart | 3, 4 | Pass. "files" became "STATIC FILES" in the store, and Finder was never restarted |
-| Reorder by dragging and from the keyboard; the Finder menu follows | 3, 4 | Pass, Vinny reports |
-| Remove with the button and the Delete key | 3 | Pass, Vinny reports. Archive left the store, and its folder stayed on disk |
-| A missing destination is flagged in settings and disabled in Finder | 3, 5 | Pass. At 22:20:10 the bookmark resolved into the Trash and the menu had 1 disabled item. Vinny's screenshot shows Photos grayed out, so the disabled state survives Finder's copy |
-| "Edit Destinations…" brings settings to the front | 6 | Pass, Vinny reports. At 22:15:38 the host got the URL and called `SetFrontProcess` |
-| A click logs a validated request with the destination's label | 8 | Pass. 22:15:30 and 22:19:40, each valid with label, path, and source logged |
-| A destination renamed while the host is quit: is it enabled in Finder? | 9 | Yes. At 22:19:36 the extension resolved the bookmark for Photos, renamed to Photos 2, and kept it enabled. The host's stored path was still the old one until 22:19:40, so the extension did it alone. The host was running then, not quit, but the menu never asks the host. The Nov. 27 re-check didn't isolate the quit case (below) |
-
-Re-checks on the final build, Nov. 27, with the host from /Applications and extension pid 64657:
-
-| Re-check | Result |
-|---|---|
-| Rename without Return, then Cmd-W, then right-click | Pass. The store saved Archive as "NEW NAME" at 00:37:42, and a Send To click at 00:38:01 went to "NEW NAME" |
-| Backspace a name to empty, then click another row | Pass, Vinny reports. No saved name is blank or one letter |
-| The cursor stays put mid-name, and a trailing space survives until the next letter | Pass, Vinny reports |
-| Rename a folder with the host quit, then right-click | A nearby case passed, not the one asked for. The host quit at 00:38:14. Vinny's right-clicks at 00:40:02 and 00:40:11 came before the rename, since neither menu checked a second bookmark. The host relaunched at 00:41:54 with Inbox renamed, and its launch refresh updated the path. The 00:42:15 menu kept Inbox enabled. Inbox was renamed back at 00:43:14, and the host followed at 00:43:24. The extension working alone with the host quit is still unobserved |
-
-Also seen on Nov. 27: `Photos 2` was back in `build/manual-test` by 00:43:22, and the 00:43:32 menu had no disabled items. A click at 00:38:01 named a file inside the OneDrive folder, though `AGENTS.md` says Finder Sync menus never appear there. How the click reached that file is unknown. Requests went to STATIC FILES and BLOG POSTS, which point at Vinny's real folders. Nothing was copied, because Phase 2 only validates.
-
-Also seen: `open` on the running app with no window brought settings back (22:18:25, reopen event, then foreground). A Security "should not be called on the main thread" performance warning appeared twice (22:13:41 and 22:18:13). `tccd` shows the host's requests just before each were for `kTCCServiceAccessibility` (22:13:40, 22:13:41, 22:18:12, and 22:18:13), which Okurisaki never asks for. They come from AppKit's text input starting up (`IMKClient` chosen at 22:18:13.168) when a text field gets focus. The UI didn't hang. Files don't copy yet, by design: Phase 2 validates and logs each request, and the copy engine is Phase 3.
+Vinny removes the STATIC FILES and BLOG POSTS destinations, because they point at real folders. Phase 3 copies for real, and the kickoff keeps copy tests out of his folders.
 
 ## Red/green evidence
 
@@ -56,59 +33,80 @@ All runs use `swift test --package-path Packages/OkurisakiKit`.
 
 | Unit | Red | Green |
 |---|---|---|
-| `DestinationStore` editing and file | `cannot find type 'DestinationStore' in scope` | 31 tests in 5 suites passed |
-| `RequestValidator` rules 3 to 5 | `cannot find 'RequestValidator' in scope` | 37 tests in 6 suites passed |
-| `Destination.isInTrash` | `type 'Destination' has no member 'isInTrash'` | 39 tests in 7 suites passed |
-| Review fixes: move before a moved item, file rules, version 0, relative source | 48 tests, 8 issues: both move expectations, all 4 file-rule cases, and both relative-source expectations | 55 tests in 8 suites passed (with the library) |
-| `DestinationLibrary` | `cannot find 'DestinationLibrary' in scope` | 55 tests in 8 suites passed |
-| Re-review: a folder with a blank name | 56 tests, 1 issue: `Caught error: .unreadable` | 58 tests in 9 suites passed |
-| Re-review: `LabelDraft` | `cannot find 'LabelDraft' in scope` | 58 tests in 9 suites passed |
+| `CopyNamer` | `cannot find 'CopyNamer' in scope` | 7 tests in 1 suite passed |
+| `CopyEngine` | `cannot find type 'CopyEngine' in scope` | 29 tests in 2 suites passed |
+| `CopySummary` | `cannot find type 'CopySummary' in scope` | 6 tests in 1 suite passed |
+| `RequestInbox.sweep` | `value of type 'RequestInbox' has no member 'sweep'` | 18 inbox tests passed |
+| Validator: a broken link counts as found | `Expectation failed: validated.sources == [link]` | 66 tests in 9 suites passed |
+| A destination that disappears partway | `Expectation failed: report.failed == paths(Array(items[1...]))`, after a first red that was only the missing case | 40 tests in 5 suites passed |
+| Locks, ACLs, and read-only folders (from the review) | 5 new tests in `CopyPermissionTests` failed: the rename refused locked and deny-delete items, read-only folders failed with `EACCES`, and a failed folder of locked files left 9 items. After lifting the protections, a locked folder still failed as `notPermitted`, because cloning applies the lock before filling the folder | With the non-cloning retry on `EACCES` or `EPERM`, 46 tests in 6 suites passed in 3 of 3 runs, and the volume suite passed |
+| A destination problem's title gives the count | `destinationProblems` failed for each problem after the assertion change | 46 tests in 6 suites passed |
+| exFAT and FAT32: two batches at once | `Expectation failed: copies.count == 2 * count`, on exFAT in 3 of 3 runs and on FAT32 in 1 of 3. HFS+ passed | With the placeholder claim, 3 tests passed on all three file systems in 5 of 5 runs |
 
-The version 1 format tests passed on their first run, since they pin existing behavior. Renaming the bookmark key in `Destination` for one run failed exactly those two tests, while `saveThenLoadRoundTrips` still passed. The source was restored byte for byte.
+`OtherVolumeTests` runs with `OKURISAKI_VOLUMES=1`. Its collision and exclusive-rename tests passed before the fix, because one batch alone was safe. They pin down behavior, so they aren't red/green evidence.
+
+Timing, with `OKURISAKI_TIMING=1`: 5 GiB copied in 0.01 seconds on the same volume, a clone, and in 1.86 seconds into a sparse APFS disk image on the same SSD. The run took 8.7 seconds, mostly writing the source. Free space was 385 GiB before and after, and no image stayed mounted.
+
+The engine suite passed 8 runs in a row, so the two-batch race test isn't flaky. A one-run mutation that swapped the exclusive rename for a plain `rename` failed 5 tests with 10 issues: the collision, the source already in the destination, the race, the normalization collision, and the long name. The source was restored byte for byte.
 
 ## Assumptions
 
-- Labels needn't be unique, because Phase 1 showed `tag` survives Finder's copy of the menu.
-- A folder counts as already listed when its standardized path, with symbolic links resolved, matches.
-- The guide's "Done" flag lives in the host's own defaults, not the App Group, because only the host reads it.
+- On Nov. 27, 2026, at 3:30 PM Central, Vinny approved Phase 3 without the naming check or the manual checklist. I read that as accepting Phase 3 as built. Both checks move to the gate before publishing version 1, against the 1.0.0 release build, because that build copies real people's files.
+- "I approve the full build" covers Phase 3 through its checkpoint commits, not Phase 4.
+- Batches may run at the same time. The exclusive rename keeps names safe, and queueing isn't in the spec.
+- Clicking a notification opens the destination folder in Finder. It doesn't select the copied items, because the kickoff asks to reveal the destination.
 
 ## Resuming From Here
 
-- Done: Phase 2 is built, installed, reviewed, and committed on `build/v1`. Nothing is pushed. All 9 manual checks pass, and so do three of the four re-checks. The fourth passed a nearby case instead (see Re-checks). Final verification: 58 tests in 9 suites under both test commands, strict lint clean, the installed build matching the source, and a sole registration.
-- Next: Vinny reads the Phase 2 closing report, and Phase 3, the copy engine, starts when he says so. Before Phase 3 copies anything, remove the STATIC FILES and BLOG POSTS destinations, because they point at real folders.
-- Open: the quit-host check (quit the host, rename a destination's folder, then right-click before reopening the host). The OneDrive click at 00:38:01. The sidebar icon recheck, which needs a Finder restart.
-- Blockers: none. The ledger `tasks/implementation-notes.md` is still on disk, uncommitted, until Vinny decides what to do with it.
+- Done: everything except Vinny's checks. That covers the package and host work, the other-volume tests, ADR 0002, the lessons, and the independent review with its re-review. All suites, the strict lint, the build, and the install pass. Nothing is committed yet.
+- Next: Phase 4, the release with Sparkle. The Phase 3 checkpoint commits are on `build/v1`. The naming check and `docs/manual-test.md` run before publishing, on the 1.0.0 release build, and `CopyNamer` follows the naming results if they differ.
+- On Nov. 27 at 08:48 Central, Vinny said all four steps were done. The fixture script had run, and the Finder menu listed three destinations. The other two checks hadn't run:
+  - `naming/to` hadn't changed since I made it at 00:59.
+  - The app's log showed three copies all day, all of one photo, `root.jpg`: one to a destination named Photos, then two to Inbox. The second Inbox copy launched the app and made `root 2.jpg`.
+  - No checklist item was sent, Archive was empty, and the Archive, Read Only, and Inner destinations weren't in the menu. So nothing from the checklist is recorded as passing.
+- Blockers: the naming check and the manual checklist, both Vinny's.
+- Needs decision: the forged-request cases (dashboard Q14) and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15).
+
+## Side task: the app icon (Nov. 27, 2026)
+
+Vinny asked whether `assets/Okurisaki-logo.png` could be the app icon. It can. `App/Assets.xcassets/AppIcon.appiconset` holds all 10 macOS sizes, drawn on Apple's 824-in-1024 continuous-corner grid with a soft shadow. XcodeGen's preset already sets `ASSETCATALOG_COMPILER_APPICON_NAME` to `AppIcon`, so `project.yml` is unchanged. The build ships `AppIcon.icns` and `Assets.car`, and `NSWorkspace.icon(forFile:)` shows the icon on macOS 27.2 with no gray tile.
+
+- [x] Icon set, generate, build, and check the installed app's icon
+- [x] Checkpoint commit, with the Phase 3 commits
+
+The landing page lives in its own repo, `~/Projects/okurisaki.com`, and records its own state there.
 
 ## Review
 
-Reviewer: a read-only agent given the kickoff request, `tasks/spec.md`, `docs/plan.md`, the ADR, and `AGENTS.md`. Verdict: needs changes, with no BLOCKING findings.
+A read-only reviewer reviewed the diff on Nov. 27, 2026. It had the kickoff, the spec, the plan, both ADRs, and `AGENTS.md`, not my summary. Its verdict was "needs changes," with no path that overwrites or deletes a user's file.
 
-Should-fix findings, all fixed:
-1. A rename typed without Return was probably lost on close or quit. The row now saves as it's typed and shows the stored name when editing ends. Vinny's re-check passed on Nov. 27.
-2. A failed Start Fresh showed nothing. The notice now shows the failure, and the file loads again either way.
-3. `move` before one of the moved items sent them to the end. The anchor is now found first, test-first.
-4. The no-overwrite rule had no test. It moved into the kit as `DestinationLibrary`, with 7 tests.
-5. Host error logs printed paths publicly. The host now uses `Logger.failure`, like the extension: domain and code public, description private.
-6. No test pinned the version 1 format. Two do now, and a one-run mutation showed they catch a renamed key.
+| Finding | Severity | Outcome |
+|---|---|---|
+| Locked items and folders whose ACL denies deleting fail to copy and leave a hidden copy behind | BLOCKING | Fixed. The engine lifts the lock and ACL for the rename and puts them back, and cleanup clears them first. Five new tests went red first |
+| Read-only folders fail to copy when cloning | BLOCKING | Fixed. A folder that fails with `EACCES` or `EPERM` gets a second try without cloning |
+| ADR 0001's forged-request cases didn't run before Phase 3 | IMPORTANT | Waiting on Vinny, as dashboard Q14. The default moves them to Phase 4's Developer ID test, and ADR 0002 records that |
+| A destination problem's title drops the item count | IMPORTANT | Fixed. The spec records the changed assertion |
+| No test forces a rename failure other than a taken name, and folder and package collisions run only on other volumes | IMPORTANT | Added an APFS folder and package collision test. Declined the forced rename failure, because nothing triggers one reliably without a test seam. The locked-folder cleanup test covers the hard cleanup path |
+| A folder holding a named pipe fails with "(error 45)" | NIT | Recorded in ADR 0002 as a known limit |
+| `errno` read inside a log call, and an unchecked placeholder removal | NIT | Fixed |
+| `~/Library/CloudStorage` is missing from the privacy hint | NIT | Declined. I haven't verified which setting governs File Provider access, so the hint could point at the wrong place |
+| The usage text says "from," but a destination there prompts too | NIT | Fixed to "to and from" |
+| `CopyEngineTests.swift` is over 400 lines | NIT | Fixed. The permission tests moved to `CopyPermissionTests.swift` |
+| Each batch blocks a shared thread | NIT | Recorded in ADR 0002 as a known limit |
+| A launch with saved window state might show no window (unverified) | Risk | Fixed. The host checks `launchUserNotificationUserInfoKey`, which marks only a notification launch |
 
-Nits fixed: the guide logs picker failures. Requests pass validation before bookmarks refresh. `add` follows folder links, keeps `/private`, and skips packages. Relative sources count as missing. Load rejects duplicate IDs, relative paths, blank labels, and version 0. Boundary, list-order, and custom-label tests are in. The empty-state overlay lets drops through. A 29-word sentence is split. The main menu installs in `applicationWillFinishLaunching`, so a URL launch has it.
+The re-review of the fixes found nothing BLOCKING. Both fixes held in its own probes, including a file with both a lock and a deny-delete ACL, and a destination with an inherited ACL. It raised:
 
-Nits declined or answered:
-- The main-thread warning traces to AppKit's text input checking `kTCCServiceAccessibility`, not to Okurisaki code (see Manual checks).
-- The guide's Add Folder with an unreadable file: no file exists at first launch, and settings explains the problem. Declined.
-- Criterion 7's evidence is corrected and rests on Vinny's report.
-- Criterion 9 with the host quit: the 22:19:36 result shows the extension doesn't need the host. The Nov. 27 re-check didn't isolate that case, so it stays an open item in the ADR.
-- `AGENTS.md`: the Commands update falls under Vinny's Phase 2 approval. It gets its own commit, so it's easy to drop.
-- No manual rows for a corrupt or newer file: the library's tests cover the logic. The notice itself isn't checked by hand, to avoid touching Vinny's live file.
+| Finding | Severity | Outcome |
+|---|---|---|
+| A folder that fails with a real permission error gets the second, non-cloning pass, so a failing copy can take twice as long, and a nearly full disk can report "not enough space" | IMPORTANT | Recorded in ADR 0002. Avoiding it means walking every folder before copying, which slows the common case to speed up a failure |
+| Two more `errno` reads inside log calls | NIT | Fixed. `restore` returns the first error |
+| The spec lacked rows and stubs for locks, ACLs, and read-only folders | NIT | Fixed |
+| A copy of a deny-delete folder keeps the ACL, so it can't go to the Trash | NIT | Recorded in ADR 0002, and check 23 compares it with Finder's copy |
+| The ACL is lifted from every item that has one, not only after a failed rename | NIT | Declined. The restore puts it back, and lifting after a failure needs a second retry path in the claim loop |
+| The locked-file tests don't check that the source stays locked | NIT | Fixed |
+| Whether macOS 27 sets `launchUserNotificationUserInfoKey` for a click on this kind of notification | Unverified | Manual check 13 decides. If the key is missing, settings opens beside Finder, which is harmless |
 
-Re-review of the fix diff, by the same reviewer. Verdict: needs changes.
-- BLOCKING: clearing a name with Backspace saved each shorter name, so "Inbox" ended as "I". Fixed test-first with `LabelDraft`: the row captures the name when the field gains focus, and a blank field saves that name back. Its one re-review accepted it (below).
-- Should-fix: a folder whose name is only spaces got a blank label, and the next load rejected the whole file. `add` now falls back to the path. Fixed test-first.
-- Should-fix: this section claimed two re-checks that hadn't happened. Both read as pending until Vinny ran them on Nov. 27.
-- Nits fixed: `add` returns only IDs that exist after a failed save. A 29-word test comment is split. The main-thread note cites only the Accessibility requests the log still holds.
-- Not done: Escape doesn't cancel a rename. It didn't before this phase's row rewrite either, and the spec doesn't ask for it.
+The reviewer's scratch builds, about 200 MB, are in the system temp folder as `review-build` and `review-probe-build`. Its cleanup was denied, so they wait for Vinny.
 
-Re-review of the BLOCKING fix: accepted, with no new blocker.
-- Should-fix: the row's wiring had no runtime evidence, and no extension was running. The install ran again (sole registration, extension pid 64657 from /Applications), and Vinny's re-checks now include Backspace to empty, which passed.
-- Nits fixed: Return starts a fresh rename from the saved name, and closing a window ends editing. Two long comment sentences are split.
-- Declined: a second place to capture the name, in `onChange(of: draft)`. Focus always arrives before the first keystroke, the reviewer agrees, and a second capture point could hold a stale name.
+Final verification on Nov. 27, 2026, at 01:49 Central: strict lint clean, `swift test` with 66 and 46 tests passing, `xcodebuild build` and `test` passing, and `scripts/install-dev.sh` leaving one registration, from /Applications.

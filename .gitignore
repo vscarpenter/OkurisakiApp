@@ -1,17 +1,46 @@
+# This repo is public, so everything generated, machine-specific, or secret stays out.
+
 # Generated from project.yml by XcodeGen. Run `xcodegen generate` to rebuild it.
 /Okurisaki.xcodeproj/
 
-# Build output
+# Build output. scripts/release.sh writes its archives, notarization zips, and DMGs here.
 /build/
 DerivedData/
 .build/
 .swiftpm/
 xcuserdata/
 
-# Local signing settings, including your Team ID
+# Release files, in case one lands outside build/. Releases ship from okurisaki.com.
+*.dmg
+*.xcarchive/
+*.dSYM/
+*.dSYM.zip
+
+# Local signing settings, including your Team ID. Copy Local.xcconfig.example to start.
 /Config/Local.xcconfig
 
-# Claude Code settings for this machine only
-/.claude/settings.local.json
+# Signing and update keys. Sparkle's private EdDSA key lives in the keychain, and its
+# backup from `generate_keys -x` belongs offline, never here.
+*.key
+*.pem
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
 
+# Agent and tool state for this machine
+/.claude/settings.local.json
+/.dashboard/
+
+# Editors and logs
+.vscode/
+.idea/
+*.swp
+*.log
+
+# macOS
 .DS_Store

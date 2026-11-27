@@ -1,24 +1,54 @@
-Tier: non-trivial. Phase 1 creates the project structure, both targets, and the handoff contract every later phase builds on.
+Tier: non-trivial. Phase 2 adds a persisted file format, new public package API, two windows, and changes in both targets.
 
-# Phase 1: prove the platform
+# Phase 2: destinations and settings
 
-Spec: `tasks/spec.md`. Commits wait for Vinny's checkpoint approval.
+Spec: `tasks/spec.md`. Vinny approved Phase 2 up front on Nov. 26, 2026, including the checkpoint commits on `build/v1`. Pushing still needs his approval. The Phase 1 plan and review record are in commit `c5ac024`.
 
-- [x] Install the Engineering Playbook from kit `ae5302a` and verify it
 - [x] Write `tasks/spec.md` and this plan
-- [x] Scaffold `.gitignore`, `Config/`, and `project.yml`
-- [x] OkurisakiKit: request format, inbox, handoff URL, and App Group, test-first
-- [x] Host app: handle `okurisaki://` URLs, read and delete requests, log paths
-- [x] Finder Sync extension: menu, volume registration, probes, handoff
-- [x] Generate, build, and test with `xcodebuild` (build exit 0; `xcodebuild test` and `swift test` both 12 of 12; strict lint clean; both bundles signed Apple Development with hardened runtime; `codesign --verify --deep --strict` OK)
-- [x] Install to /Applications and register with `pluginkit` (Vinny approved the script; it needed one fix, see `tasks/lessons.md`)
-- [x] Independent review of the Phase 1 diff, plus one re-review of the fixes (see Review)
-- [x] Restart Finder: not needed. Finder picked up every relaunched extension on its own. Vinny restarted it once, at 16:41:46
-- [x] Manual right-click checks with Vinny, plus my disk image and forged-request checks (every result is in the ADR)
-- [x] Write `docs/adr/0001-architecture.md`
-- [x] Final verification: `scripts/install-dev.sh` (build with no warnings, sole registration), `swift test` and `xcodebuild test` 20 of 20, strict lint clean
-- [x] Final read-only review of the changes made after the re-review, and of the ADR's claims, plus one re-review of the B1 fix (closed)
-- [x] Checkpoint report. Vinny approved it, and Phase 1 is committed on `build/v1` in five commits
+- [x] Dashboard for Phase 2
+- [x] OkurisakiKit: `Destination` and `DestinationStore`, test-first
+- [x] OkurisakiKit: `RequestValidator`, test-first
+- [x] Extension: menu from the store, missing destinations disabled, bookmark probe, private titles, probes removed
+- [x] Host: destinations model, settings window, main menu, activation policy
+- [x] Host: first-launch guide and launch behavior
+- [x] Host: validate requests against the store; `okurisaki://settings` opens settings
+- [x] `scripts/install-dev.sh`: no window on its launch, explicit destination. AGENTS.md commands marked verified
+- [x] Generate, build, test, lint, and install (build with no warnings; `xcodebuild test` and `swift test` 39 of 39; lint clean; sole registration; extension pid 10745 from /Applications; the install's launch opened no window)
+- [x] Manual checks with Vinny (below)
+- [x] Independent review, fixes, and one re-review of any BLOCKING fix
+- [x] Re-checks with Vinny on the final build (below)
+- [x] ADR and lessons
+- [x] Final verification: 58 tests in 9 suites under `swift test` and `xcodebuild test`, strict lint clean, no source newer than the installed build, and a sole registration from /Applications
+- [x] Checkpoint report and commits
+
+## Manual checks
+
+Test destinations live under `build/manual-test/` in the repo.
+
+| Check | Criterion | Result |
+|---|---|---|
+| The guide appears on first launch, shows the extension state, and updates after a trip to System Settings | 7 | Pass, Vinny reports. Done set `FirstLaunchGuideFinished`. The logs can't confirm the live update: Finder's extension, pid 10745, built menus at 22:15:35 and 22:19:36, so it never relaunched. The other extension processes started near the host's open panels |
+| Add with the button and by dragging; adding a listed folder selects its row | 3 | Pass, Vinny reports. The store gained posts, Inbox, Archive, and Photos; an open panel closed at 22:19:02 |
+| Rename in place, then right-click in Finder: the new label shows with no Finder restart | 3, 4 | Pass. "files" became "STATIC FILES" in the store, and Finder was never restarted |
+| Reorder by dragging and from the keyboard; the Finder menu follows | 3, 4 | Pass, Vinny reports |
+| Remove with the button and the Delete key | 3 | Pass, Vinny reports. Archive left the store, and its folder stayed on disk |
+| A missing destination is flagged in settings and disabled in Finder | 3, 5 | Pass. At 22:20:10 the bookmark resolved into the Trash and the menu had 1 disabled item. Vinny's screenshot shows Photos grayed out, so the disabled state survives Finder's copy |
+| "Edit Destinations…" brings settings to the front | 6 | Pass, Vinny reports. At 22:15:38 the host got the URL and called `SetFrontProcess` |
+| A click logs a validated request with the destination's label | 8 | Pass. 22:15:30 and 22:19:40, each valid with label, path, and source logged |
+| A destination renamed while the host is quit: is it enabled in Finder? | 9 | Yes. At 22:19:36 the extension resolved the bookmark for Photos, renamed to Photos 2, and kept it enabled. The host's stored path was still the old one until 22:19:40, so the extension did it alone. The host was running then, not quit, but the menu never asks the host. The Nov. 27 re-check didn't isolate the quit case (below) |
+
+Re-checks on the final build, Nov. 27, with the host from /Applications and extension pid 64657:
+
+| Re-check | Result |
+|---|---|
+| Rename without Return, then Cmd-W, then right-click | Pass. The store saved Archive as "NEW NAME" at 00:37:42, and a Send To click at 00:38:01 went to "NEW NAME" |
+| Backspace a name to empty, then click another row | Pass, Vinny reports. No saved name is blank or one letter |
+| The cursor stays put mid-name, and a trailing space survives until the next letter | Pass, Vinny reports |
+| Rename a folder with the host quit, then right-click | A nearby case passed, not the one asked for. The host quit at 00:38:14. Vinny's right-clicks at 00:40:02 and 00:40:11 came before the rename, since neither menu checked a second bookmark. The host relaunched at 00:41:54 with Inbox renamed, and its launch refresh updated the path. The 00:42:15 menu kept Inbox enabled. Inbox was renamed back at 00:43:14, and the host followed at 00:43:24. The extension working alone with the host quit is still unobserved |
+
+Also seen on Nov. 27: `Photos 2` was back in `build/manual-test` by 00:43:22, and the 00:43:32 menu had no disabled items. A click at 00:38:01 named a file inside the OneDrive folder, though `AGENTS.md` says Finder Sync menus never appear there. How the click reached that file is unknown. Requests went to STATIC FILES and BLOG POSTS, which point at Vinny's real folders. Nothing was copied, because Phase 2 only validates.
+
+Also seen: `open` on the running app with no window brought settings back (22:18:25, reopen event, then foreground). A Security "should not be called on the main thread" performance warning appeared twice (22:13:41 and 22:18:13). `tccd` shows the host's requests just before each were for `kTCCServiceAccessibility` (22:13:40, 22:13:41, 22:18:12, and 22:18:13), which Okurisaki never asks for. They come from AppKit's text input starting up (`IMKClient` chosen at 22:18:13.168) when a text field gets focus. The UI didn't hang. Files don't copy yet, by design: Phase 2 validates and logs each request, and the copy engine is Phase 3.
 
 ## Red/green evidence
 
@@ -26,69 +56,59 @@ All runs use `swift test --package-path Packages/OkurisakiKit`.
 
 | Unit | Red | Green |
 |---|---|---|
-| `SendRequest` round trip | `cannot find 'SendRequest' in scope` | 1 test passed |
-| `SendRequest` version check | Version 2 decoded with no error (synthesized `Codable`) | 2 tests passed, custom `init(from:)` |
-| `RequestInbox` write, take, notFound | `cannot find type 'RequestInbox' in scope` | 5 tests passed |
-| `HandoffURL` build and parse | `cannot find 'HandoffURL' in scope` | 9 tests passed |
-| `HandoffURL` path guard | With the guard removed, only `okurisaki://send/extra?…` failed | Guard restored, 9 tests passed |
-| `AppGroup` identifier checks | `cannot find 'AppGroup' in scope` | 12 tests in 4 suites passed |
+| `DestinationStore` editing and file | `cannot find type 'DestinationStore' in scope` | 31 tests in 5 suites passed |
+| `RequestValidator` rules 3 to 5 | `cannot find 'RequestValidator' in scope` | 37 tests in 6 suites passed |
+| `Destination.isInTrash` | `type 'Destination' has no member 'isInTrash'` | 39 tests in 7 suites passed |
+| Review fixes: move before a moved item, file rules, version 0, relative source | 48 tests, 8 issues: both move expectations, all 4 file-rule cases, and both relative-source expectations | 55 tests in 8 suites passed (with the library) |
+| `DestinationLibrary` | `cannot find 'DestinationLibrary' in scope` | 55 tests in 8 suites passed |
+| Re-review: a folder with a blank name | 56 tests, 1 issue: `Caught error: .unreadable` | 58 tests in 9 suites passed |
+| Re-review: `LabelDraft` | `cannot find 'LabelDraft' in scope` | 58 tests in 9 suites passed |
 
-First attempt at red failed for the wrong reason (SwiftPM refuses an empty target), so each unit starts from an empty source file.
+The version 1 format tests passed on their first run, since they pin existing behavior. Renaming the bookmark key in `Destination` for one run failed exactly those two tests, while `saveThenLoadRoundTrips` still passed. The source was restored byte for byte.
 
 ## Assumptions
 
-- `dev.vinny.okurisaki` is the host's full bundle ID. The extension is `dev.vinny.okurisaki.finder`, and the App Group is the Team ID followed by `.dev.vinny.okurisaki`.
-- Phase 1 uses AppKit for the windowless host. SwiftUI arrives with the settings window in Phase 2.
+- Labels needn't be unique, because Phase 1 showed `tag` survives Finder's copy of the menu.
+- A folder counts as already listed when its standardized path, with symbolic links resolved, matches.
+- The guide's "Done" flag lives in the host's own defaults, not the App Group, because only the host reads it.
 
 ## Resuming From Here
 
-Phase 1 is approved and committed on `build/v1` (Nov. 26, 2026). At the checkpoint Vinny accepted the ADR and approved the AGENTS.md gotcha change. He also accepted forged requests for version 1 with no request signing.
-
-- Done: all Phase 1 code, the manual checks, the ADR, every review, and the verification before the commits. Implementation notes are distilled into `tasks/lessons.md` and the ADR.
-- Next: Phase 2, destinations and settings, once Vinny says go. Before Phase 3, run the two untested forged-request cases in the ADR's Open items.
-- Carried into Phase 2:
-  - The install script's launch-and-quit step changes once the host shows a first-launch window (final review N4).
-  - Menu titles need a private log marking once they're destination names (first review N5).
-  - Recheck the sidebar icon with the extension off and Finder restarted.
-- Blockers: none. The ledger `tasks/implementation-notes.md` is distilled but still on disk, because my command sandbox denies `rm`. It stays out of the commits until Vinny deletes it.
-- Needs decision: none.
+- Done: Phase 2 is built, installed, reviewed, and committed on `build/v1`. Nothing is pushed. All 9 manual checks pass, and so do three of the four re-checks. The fourth passed a nearby case instead (see Re-checks). Final verification: 58 tests in 9 suites under both test commands, strict lint clean, the installed build matching the source, and a sole registration.
+- Next: Vinny reads the Phase 2 closing report, and Phase 3, the copy engine, starts when he says so. Before Phase 3 copies anything, remove the STATIC FILES and BLOG POSTS destinations, because they point at real folders.
+- Open: the quit-host check (quit the host, rename a destination's folder, then right-click before reopening the host). The OneDrive click at 00:38:01. The sidebar icon recheck, which needs a Finder restart.
+- Blockers: none. The ledger `tasks/implementation-notes.md` is still on disk, uncommitted, until Vinny decides what to do with it.
 
 ## Review
 
-Independent read-only review of the Phase 1 diff, Nov. 26, 2026: 1 BLOCKING, 5 SHOULD-FIX, 7 NIT.
+Reviewer: a read-only agent given the kickoff request, `tasks/spec.md`, `docs/plan.md`, the ADR, and `AGENTS.md`. Verdict: needs changes, with no BLOCKING findings.
 
-| Finding | Disposition |
-|---|---|
-| B1: `xcodebuild test` re-signs the app with test-host entitlements (read exception for `/`) and registers it | Fixed. The scheme no longer builds the app for the test action; the extension logs whether it runs from /Applications; the install script fails unless the installed copy is the only one registered. The copy under manual test was checked first: pid 74075 from /Applications, sandbox and App Group only, sole registration. Re-review: closed. |
-| S1: no code path for `showExtensionManagementInterface` or `isExtensionEnabled` | Fixed. "Edit Destinations…" logs the enabled state and opens the pane. The "start syncing" alert gets a manual off and on toggle. |
-| S2: `take` follows symbolic links, trusts a mismatched ID, has no size cap | Fixed test-first: `openat` with `O_NOFOLLOW`, regular files only, 16 MB cap, ID check. Red showed all four accepted and the linked inbox deleting a file elsewhere. |
-| S3: no test for delete-on-decode-failure or a literal v1 file | Fixed with two characterization tests. They passed on first run, as expected. |
-| S4: install doesn't stop a running extension | Fixed: `pkill -x OkurisakiFinder`. |
-| S5: script not executable | Fixed. Vinny ran `chmod +x`; the mode is now `-rwxr-xr-x`. |
-| N1: parser accepts extra query items, fragments, user info, ports | Fixed test-first with a round-trip guard, which replaced the path check. |
-| N2: trailing slash on folder sources | Confirmed by the 16:52 clicks: folders arrive as `~/Desktop/Photos/`. Recorded in the ADR for the Phase 3 copy engine; Phase 1 only logs. |
-| N3: `containerUnavailable` can't fire on macOS | Doc comment corrected. |
-| N4: an action's thread check traps before it logs | Accepted. Crash reports get checked after the manual pass. |
-| N5: title logged public; host redacts whole error in Release | Deferred to Phase 2, when labels become user data. |
-| N6: volume count overcounts; no external-volume path check | Fixed both. |
-| N7: relative paths and timing in the script | Covered by the B1 registration check. |
+Should-fix findings, all fixed:
+1. A rename typed without Return was probably lost on close or quit. The row now saves as it's typed and shows the stored name when editing ends. Vinny's re-check passed on Nov. 27.
+2. A failed Start Fresh showed nothing. The notice now shows the failure, and the file loads again either way.
+3. `move` before one of the moved items sent them to the end. The anchor is now found first, test-first.
+4. The no-overwrite rule had no test. It moved into the kit as `DestinationLibrary`, with 7 tests.
+5. Host error logs printed paths publicly. The host now uses `Logger.failure`, like the extension: domain and code public, description private.
+6. No test pinned the version 1 format. Two do now, and a one-run mutation showed they catch a renamed key.
 
-Re-review of the B1 fix, the nonisolated extension, and the S2 and N1 fixes: B1 closed, S2 and N1 closed (re-probed with forged inputs), and no defect found in the threading change, which is still unexercised until a click on the new build. Seven NITs:
-- Fixed: the first `WatchedFolders` update now runs on the main queue; stale threading comment; the read is capped at the limit plus one byte; `errno` is captured inside the closure; two characterization tests (replay, folder at the request path). The package now passes 20 of 20.
-- Skipped: logging the entitlement itself. The ADR quotes `codesign` output for the exact pid instead.
-- Recorded in `tasks/lessons.md`: `xcodebuild test` no longer compiles the app, so run `build` before each commit.
+Nits fixed: the guide logs picker failures. Requests pass validation before bookmarks refresh. `add` follows folder links, keeps `/private`, and skips packages. Relative sources count as missing. Load rejects duplicate IDs, relative paths, blank labels, and version 0. Boundary, list-order, and custom-label tests are in. The empty-state overlay lets drops through. A 29-word sentence is split. The main menu installs in `applicationWillFinishLaunching`, so a URL launch has it.
 
-Final review of the changes after the re-review and of the ADR's claims: 1 BLOCKING, 2 SHOULD-FIX, 7 NIT.
-- B1, valid: the ADR said no prompt fired for a forged write, so the gap was real. But `tccd` allowed a Full Disk Access check for the shell at 18:30:42.109, through Rex, so the test couldn't prompt. My log query cut off the line. Fixed: retests from Rex and Terminal were inconclusive too, because both have Full Disk Access. A retest from Script Editor, which doesn't, was refused by macOS with no prompt at 21:35:19, and the ADR now says so. Re-review: closed, with all times and pids confirmed in the log. Its follow-ups, all fixed:
-  - S1: the ADR now excludes Okurisaki's own team and says one app was tested.
-  - S2: the ADR names two untested cases (a third-party app, and a tool claiming the group under another signature) to run before Phase 3, and states the two limits from the plan's validator.
-  - S3: the lessons now quote the persisted `AUTHREQ_ATTRIBUTION` and `AUTHREQ_RESULT` lines. The reviewer found 0 `AttributionChain` lines because macOS had already dropped those Info-level lines, which I confirmed. Script Editor's lesson now warns that it's an Apple app.
-  - N1 to N4: long sentences split, the "found app sharing" quote made exact, `tccd` added to the ADR's evidence list, and the recorded denial noted.
-- S1, fixed: 11 folders, not 12; the 16:41:14 click logged no "Handed off" line.
-- S2, fixed: the OneDrive row now cites Vinny's report.
-- N1, fixed: the folder-open error comes from the captured `openError`. 20 of 20, lint clean.
-- N2, declined: the provenance line, not a process count, is the guard, and a count could fail before Finder relaunches the extension.
-- N3, declined for now: the fixed waits fail safe. A poll waits for a real spurious failure.
-- N4, deferred to Phase 2: launching and quitting the host in `scripts/install-dev.sh` must change once the host shows first-launch UI.
-- N5 and N6, fixed: the sidebar result is softened with a Phase 2 recheck, and the read result states its scope.
-- N7, fixed in `tasks/lessons.md` and the ADR: crash reports move to `Retired`. The AGENTS.md gotcha "Finder Sync menus never appear in /Applications" now contradicts the ADR. Changing AGENTS.md needs Vinny's OK.
+Nits declined or answered:
+- The main-thread warning traces to AppKit's text input checking `kTCCServiceAccessibility`, not to Okurisaki code (see Manual checks).
+- The guide's Add Folder with an unreadable file: no file exists at first launch, and settings explains the problem. Declined.
+- Criterion 7's evidence is corrected and rests on Vinny's report.
+- Criterion 9 with the host quit: the 22:19:36 result shows the extension doesn't need the host. The Nov. 27 re-check didn't isolate that case, so it stays an open item in the ADR.
+- `AGENTS.md`: the Commands update falls under Vinny's Phase 2 approval. It gets its own commit, so it's easy to drop.
+- No manual rows for a corrupt or newer file: the library's tests cover the logic. The notice itself isn't checked by hand, to avoid touching Vinny's live file.
+
+Re-review of the fix diff, by the same reviewer. Verdict: needs changes.
+- BLOCKING: clearing a name with Backspace saved each shorter name, so "Inbox" ended as "I". Fixed test-first with `LabelDraft`: the row captures the name when the field gains focus, and a blank field saves that name back. Its one re-review accepted it (below).
+- Should-fix: a folder whose name is only spaces got a blank label, and the next load rejected the whole file. `add` now falls back to the path. Fixed test-first.
+- Should-fix: this section claimed two re-checks that hadn't happened. Both read as pending until Vinny ran them on Nov. 27.
+- Nits fixed: `add` returns only IDs that exist after a failed save. A 29-word test comment is split. The main-thread note cites only the Accessibility requests the log still holds.
+- Not done: Escape doesn't cancel a rename. It didn't before this phase's row rewrite either, and the spec doesn't ask for it.
+
+Re-review of the BLOCKING fix: accepted, with no new blocker.
+- Should-fix: the row's wiring had no runtime evidence, and no extension was running. The install ran again (sole registration, extension pid 64657 from /Applications), and Vinny's re-checks now include Backspace to empty, which passed.
+- Nits fixed: Return starts a fresh rename from the saved name, and closing a window ends editing. Two long comment sentences are split.
+- Declined: a second place to capture the name, in `onChange(of: draft)`. Focus always arrives before the first keystroke, the reviewer agrees, and a second capture point could hold a stale name.

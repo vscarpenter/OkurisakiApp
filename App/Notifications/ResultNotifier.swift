@@ -6,16 +6,19 @@ import UserNotifications
 /// clicks it.
 ///
 /// It becomes the notification center's delegate before launch finishes, so a click
-/// that relaunches the app still reaches it.
+/// that relaunches the app still reaches it. The center has one delegate, so clicks on
+/// the updater's notice come here too. It doesn't need the App Group container, so that
+/// notice still works when the container is unavailable.
 final class ResultNotifier: NSObject, UNUserNotificationCenterDelegate {
   nonisolated private static let destinationKey = "destination"
 
   /// Shows settings when a clicked notification names a folder that's gone, because
-  /// settings flags it.
-  private let showSettings: () -> Void
+  /// settings flags it. It's set once the windows exist, which needs the container.
+  var showSettings: () -> Void = {}
+  private let showUpdate: () -> Void
 
-  init(showSettings: @escaping () -> Void) {
-    self.showSettings = showSettings
+  init(showUpdate: @escaping () -> Void) {
+    self.showUpdate = showUpdate
   }
 
   func post(_ report: CopyReport, label: String) {
@@ -43,6 +46,10 @@ final class ResultNotifier: NSObject, UNUserNotificationCenterDelegate {
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
   ) async {
+    if response.notification.request.identifier == Updater.noticeID {
+      await openUpdate()
+      return
+    }
     let path = response.notification.request.content.userInfo[Self.destinationKey] as? String
     await reveal(path)
   }
@@ -52,6 +59,10 @@ final class ResultNotifier: NSObject, UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
     [.banner, .list]
+  }
+
+  private func openUpdate() {
+    showUpdate()
   }
 
   private func reveal(_ path: String?) {

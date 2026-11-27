@@ -20,6 +20,7 @@ enum MainMenu {
   private static func appItems() -> [NSMenuItem] {
     [
       item("About Okurisaki", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+      item("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:))),
       .separator(),
       item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
       .separator(),

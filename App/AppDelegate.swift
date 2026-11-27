@@ -11,14 +11,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// step opens no window.
   static let skipLaunchWindowKey = "OkurisakiSkipLaunchWindow"
 
+  private let updater: Updater
+  private let notifier: ResultNotifier
   private let services: Services?
   private var openedForURL = false
 
   override init() {
-    services = Services.make()
+    // Both live outside Services, so updates and their notice still work if the App
+    // Group container is unavailable.
+    updater = Updater()
+    notifier = ResultNotifier(showUpdate: updater.showUpdate)
+    services = Services.make(updater: updater, notifier: notifier)
     super.init()
     // Before launch finishes, so a notification click that launches the app reaches it.
-    UNUserNotificationCenter.current().delegate = services?.notifier
+    UNUserNotificationCenter.current().delegate = notifier
   }
 
   // The menu goes in before launch finishes, because a launch URL from "Edit
@@ -72,6 +78,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   @objc func showSettings(_ sender: Any?) {
     services?.windows.showSettings()
   }
+
+  @objc func checkForUpdates(_ sender: Any?) {
+    updater.showUpdate()
+  }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+  /// Dims "Check for Updates…" while Sparkle is checking, because it ignores the click
+  /// then. Sparkle allows it again once a found update is waiting.
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    menuItem.action != #selector(checkForUpdates(_:)) || updater.updater.canCheckForUpdates
+  }
 }
 
 /// Everything that depends on the App Group container. Without the container, the app
@@ -79,18 +97,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct Services {
   let windows: WindowCoordinator
   let handler: RequestHandler
-  let notifier: ResultNotifier
 
-  static func make() -> Services? {
+  static func make(updater: Updater, notifier: ResultNotifier) -> Services? {
     do {
       let group = try AppGroup.fromMainBundle()
       let destinations = DestinationsModel(file: try group.destinationsFile())
-      let windows = WindowCoordinator(destinations: destinations)
-      let notifier = ResultNotifier(showSettings: windows.showSettings)
+      let windows = WindowCoordinator(destinations: destinations, updater: updater.updater)
       let handler = RequestHandler(
         inbox: try group.requestInbox(), destinations: destinations, windows: windows,
         engine: CopyEngine(), notifier: notifier)
-      return Services(windows: windows, handler: handler, notifier: notifier)
+      // Only once nothing else can fail, so settings never opens without its services.
+      notifier.showSettings = windows.showSettings
+      return Services(windows: windows, handler: handler)
     } catch {
       Log.requests.failure("Can't reach the App Group container", error)
       return nil

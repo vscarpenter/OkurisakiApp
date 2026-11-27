@@ -6,6 +6,8 @@ enum Log {
     subsystem: Bundle.main.bundleIdentifier ?? "okurisaki", category: "requests")
   static let settings = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "okurisaki", category: "settings")
+  static let updates = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "okurisaki", category: "updates")
 }
 
 extension Logger {

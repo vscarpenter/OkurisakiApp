@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 import SwiftUI
 
 /// Opens the settings window and the first-launch guide. While either one is open, the
@@ -9,13 +10,15 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
   static let guideFinishedKey = "FirstLaunchGuideFinished"
 
   private let destinations: DestinationsModel
+  private let updater: SPUUpdater
   private let setup = SetupStatus()
   private var settingsWindow: NSWindow?
   private var guideWindow: NSWindow?
   private var activationObserver: (any NSObjectProtocol)?
 
-  init(destinations: DestinationsModel) {
+  init(destinations: DestinationsModel, updater: SPUUpdater) {
     self.destinations = destinations
+    self.updater = updater
     super.init()
     // Coming back from System Settings, or from Finder after a folder moved, refreshes
     // what the windows show.
@@ -44,7 +47,8 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     let window =
       settingsWindow
       ?? makeWindow(
-        title: "Okurisaki Settings", content: SettingsView(model: destinations, setup: setup),
+        title: "Okurisaki Settings",
+        content: SettingsView(model: destinations, setup: setup, updater: updater),
         autosaveName: "Settings")
     settingsWindow = window
     present(window)

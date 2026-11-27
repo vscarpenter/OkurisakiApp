@@ -1,4 +1,5 @@
 import OkurisakiKit
+import Sparkle
 import SwiftUI
 
 /// The settings window: the destinations in menu order, with controls to add, remove,
@@ -6,6 +7,7 @@ import SwiftUI
 struct SettingsView: View {
   @Bindable var model: DestinationsModel
   let setup: SetupStatus
+  let updater: SPUUpdater
 
   @State private var selection = Set<UUID>()
   @State private var isChoosingFolders = false
@@ -23,6 +25,8 @@ struct SettingsView: View {
           }
           Divider()
           controls
+          Divider()
+          UpdatesBar(updater: updater)
         }
       }
     }

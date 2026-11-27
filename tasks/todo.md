@@ -23,7 +23,7 @@ Spec: `tasks/spec.md`. ADR: `docs/adr/0003-sparkle-updates.md`. Vinny approved t
 - [ ] Re-review of the site's BLOCKING fixes
 - [ ] Phase 4 checkpoint commits
 - [x] Real 1.0.0 built with `release.sh` from commit `80c82d6`, into a scratch site while the site re-review ran, so it can be copied into the site checkout afterward. The first run stopped at `hdiutil create` with "Resource busy" and left the site untouched. The same call worked a minute later, so the cause was transient. The rerun at 16:36 passed: both notarizations Accepted, Gatekeeper and the tickets checked on the DMG and the app inside it, and a signed appcast entry. This is the rewritten script's first green run with real tools (R3). DMG SHA-256 `9f64ba082339ed2b271301e2ba61b4d7b29768265b5734b3aa2ab9471642909f`, in `build/release/1.0.0-20261127-163634/`
-- [ ] Copy the DMG, notes, and appcast into the site checkout and commit the appcast on `release-1.0`, after the site re-review
+- [x] Copied the DMG and notes into the site's gitignored `downloads/`, and committed the appcast on `release-1.0` as `32787ef`
 - [x] Pre-publish gate with Vinny (below), Nov. 27, 2026
 - [ ] Publish: Vinny runs it himself, after the site re-review and the appcast commit on `release-1.0`
 
@@ -99,6 +99,8 @@ App findings:
 
 Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4b2c2a7`: both BLOCKING privacy claims (automatic downloads, and the folders to remove), all five IMPORTANT deploy and test gaps, and every NIT. `deploy.sh` now needs Node, because the release check moved into `tests/release.mjs`.
 
+The site re-review of those fixes confirmed every earlier finding fixed and found two new IMPORTANT gaps: the deploy gate failed open when the release check printed nothing, and the check had no tests. Both are fixed in `7e90f88`. `release.mjs` now prints the site's state first, and `deploy.sh` refuses a missing or unclear state, a live site with no disk images, a missing page, or failing site tests. `tests/release.test.mjs` adds 15 fixture cases. NITs fixed in `5ae017f` and `e5babd6`: each Sparkle checkbox is quoted with its own label, the site no longer calls the settings checkboxes switches, the home page drops "Your files and your list stay on your Mac", the origin tests compare exact origins, and the masthead download stays on the brand's row from 360 px. Left as is: deltas and size-only DMG identity (the release has neither problem), the 320 px nav wrap, and nothing stopping a deploy from `main` (Vinny merges first). A fresh adversary did the first re-review, then fixes and this check came from the main session: 36 site tests pass with no skips, and `node tests/release.mjs` prints `live` and `Okurisaki-1.0.0.dmg`. The harness denied a run of `deploy.sh` against a fake `aws`, so the refusal paths rest on the site agent's `bash -x --dryrun` traces and a read of the diff.
+
 ## Assumptions
 
 - Phase 4 covers the release. The kickoff's open-source items (license, contributing guide, changelog, `Local.xcconfig.example`, GitHub Actions, README) wait for a later step. Dashboard Q16 holds this default.
@@ -109,9 +111,9 @@ Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4
 
 ## Resuming From Here
 
-- Done: everything checked above. Nothing in Phase 4 is committed yet.
-- Next: the two re-reviews, the checkpoint commits, then the real 1.0.0 build into the site checkout and the pre-publish gate.
-- Installed now: a Debug build of 1.0.0 (build 2) from the current tree, with its test `SU` defaults deleted. The notice test may have left an "Okurisaki 1.0.1 is available" notification in Notification Center.
-- Blockers: the pre-publish gate and publishing, both Vinny's.
+- Done: everything checked above, committed on `build/v1` (not pushed). The site's `release-1.0` branch holds the go-live pages, the fixes, and the 1.0.0 feed (`32787ef`), with the real DMG in its gitignored `downloads/`.
+- Next: Vinny publishes. In `~/Projects/okurisaki.com`, merge `release-1.0` into `main`, run `bash deploy.sh --dryrun`, then `bash deploy.sh`, and download the DMG from the live site as the last Gatekeeper check. Then ADR 0003 moves to accepted.
+- Installed now: the released 1.0.0, reinstalled from the DMG, with automatic checks on and automatic downloads off.
+- Blockers: publishing, which is Vinny's. Pushing `build/v1` to the new GitHub remote waits for his go-ahead too.
 - Needs decision: relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, I8 with the `AGENTS.md` update, and Q20 when Vinny kept all three spec changes.
 - The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.

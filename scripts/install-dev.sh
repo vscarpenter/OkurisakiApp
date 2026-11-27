@@ -27,7 +27,7 @@ settle_seconds=3
 
 xcodegen generate --quiet
 xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki -configuration Debug \
-  -derivedDataPath build/DerivedData -quiet build
+  -derivedDataPath build/DerivedData -destination 'platform=macOS' -quiet build
 
 app_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$built/Contents/Info.plist")
 extension_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$built/$extension_path/Contents/Info.plist")
@@ -65,8 +65,9 @@ pluginkit -e use -i "$extension_id"
 
 # The app's first launch after an install rebuilds its LaunchServices record, which
 # restarts the extension. Later launches don't. Launch and quit it once here, so that
-# restart doesn't land in the middle of a manual test.
-open -g "$installed"
+# restart doesn't land in the middle of a manual test. The launch argument keeps the
+# first-launch guide closed, so the guide still opens on the first real launch.
+open -g "$installed" --args -OkurisakiSkipLaunchWindow YES
 sleep "$settle_seconds"
 pkill -x Okurisaki || true
 

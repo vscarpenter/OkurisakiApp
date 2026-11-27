@@ -82,7 +82,7 @@ Record evidence or a justified **N/A** for each criterion in Playbook Part 5. Sp
 ## Project
 
 - Stack: Swift 6.4.2 in the Swift 6 language mode with complete concurrency checking. SwiftUI, with AppKit where SwiftUI falls short. macOS 27.0 minimum, Xcode 27.2, and XcodeGen 2.49.0, which generates the project from `project.yml`.
-- Targets: `Okurisaki` (host app, unsandboxed, Developer ID), `OkurisakiFinder` (Finder Sync extension, sandboxed), and the local package `Packages/OkurisakiKit`.
+- Targets: `Okurisaki` (host app, unsandboxed, Developer ID, updates itself with Sparkle), `OkurisakiFinder` (Finder Sync extension, sandboxed), and the local package `Packages/OkurisakiKit`.
 - Commands, verified in Phase 1:
   - generate `xcodegen generate`, again after adding or removing a source file
   - build and install `scripts/install-dev.sh`. It builds into `build/DerivedData` and leaves the copy in /Applications as the only registered one. A bare `xcodebuild build` registers its DerivedData copy with `pluginkit`.
@@ -90,6 +90,8 @@ Record evidence or a justified **N/A** for each criterion in Playbook Part 5. Sp
   - test `xcodebuild -project Okurisaki.xcodeproj -scheme Okurisaki -derivedDataPath build/DerivedData -destination 'platform=macOS' test`, or `swift test --package-path Packages/OkurisakiKit` for the package alone. The test action doesn't build the app, so run a build before every commit too.
   - format `xcrun swift-format format --in-place --recursive App FinderExtension Packages`
   - lint `xcrun swift-format lint --strict --recursive App FinderExtension Packages`
+  - release `NOTARY_PROFILE=<profile> sh scripts/release.sh`, verified in Phase 4. It builds, notarizes, and staples the app and its DMG, then writes the DMG and a signed appcast entry into the site checkout (`../okurisaki.com`, or `SITE_DIR`). It uploads nothing. Vinny publishes with the site's `deploy.sh`.
+  - release tests `sh scripts/test-release.sh`, after any change to `release.sh`. It builds nothing and contacts no one.
 - Verification tools: `xcodebuild`, `swift test`, `pluginkit -m -v -p com.apple.FinderSync`, `/usr/bin/log show` (in zsh, a bare `log` is a different command), crash reports in `~/Library/Logs/DiagnosticReports` and its `Retired` folder, the Xcode MCP server, and the manual checks in `tasks/todo.md`.
 - Patterns: `docs/plan.md` is the approved architecture and `docs/kickoff.md` holds the scope. Decisions go in `docs/adr/`. Unit tests use Swift Testing. Apply the vinny-voice skill to all prose, including comments and commit messages.
 - Kickoff rules, which override this playbook where they conflict:
@@ -98,7 +100,8 @@ Record evidence or a justified **N/A** for each criterion in Playbook Part 5. Sp
   - Never push, create the GitHub repo, tag, or publish a release without Vinny's explicit approval.
   - Ask before the first `killall Finder` in each session.
   - Run file-operation tests only in temporary directories. Never test copies against Vinny's real folders.
-  - Add no third-party dependency without asking. Version 1 makes no network calls and collects no telemetry.
+  - Add no third-party dependency without asking. Sparkle 2.10.1, in the host app only, is the one approved so far (ADR 0003).
+  - Version 1's only network traffic is Sparkle's update check and download from okurisaki.com. Automatic checks start only after the person agrees on the second launch, and system profiling stays off. The Finder extension makes no network calls. Add no other network call, and collect no telemetry.
   - Keep the Team ID out of git. It lives in the gitignored `Config/Local.xcconfig`. Never hand-edit `.xcodeproj` files.
 - Gotchas:
   - The app sandbox allows reads under `/private/tmp`, so test the extension's file access with files under home.

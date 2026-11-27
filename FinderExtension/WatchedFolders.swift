@@ -31,7 +31,6 @@ final class WatchedFolders {
   }
 
   private static func update() {
-    PlatformProbes.logThread("WatchedFolders.update()")
     let volumes =
       FileManager.default.mountedVolumeURLs(
         includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []

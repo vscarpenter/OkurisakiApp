@@ -1,22 +1,10 @@
 import AppKit
 import FinderSync
 import OkurisakiKit
+import Synchronization
 
-/// A destination in the Phase 1 menu. Phase 2 replaces these with the destination store.
-private struct TestDestination {
-  let id: UUID
-  let label: String
-}
-
-private let testDestinations = [
-  TestDestination(
-    id: UUID(uuidString: "0B9D3C1A-6E2F-4A7B-8C5D-1E0F2A3B4C5D")!, label: "Test Inbox"),
-  TestDestination(
-    id: UUID(uuidString: "7A4E2B9C-3D1F-4E6A-9B8C-5D2E1F0A3B4C")!, label: "Test Archive"),
-]
-
-/// The extension's principal class. It builds the "Send To" menu and hands each
-/// choice to the host app.
+/// The extension's principal class. It builds the "Send To" menu from the destination
+/// store and hands each choice to the host app.
 ///
 /// Nothing here assumes the main thread. On macOS 27.2, Finder calls `menu(for:)` and
 /// the menu actions on the extension's XPC queue, and a main-actor action traps there
@@ -25,40 +13,42 @@ private let testDestinations = [
 /// whole class stays nonisolated.
 final class FinderSync: FIFinderSync {
   private let watchedFolders: WatchedFolders
+  /// The destination IDs behind the last menu Finder showed, in tag order. A click maps
+  /// to the menu the user saw, even if settings changed since. The mutex guards it
+  /// because Finder doesn't promise which thread builds a menu or delivers a click.
+  private let menuDestinationIDs = Mutex<[UUID]>([])
 
   override init() {
-    PlatformProbes.logThread("init")
-    PlatformProbes.logProvenance()
+    Log.provenance()
     watchedFolders = WatchedFolders()
     super.init()
   }
 
   override func menu(for menuKind: FIMenuKind) -> NSMenu? {
-    PlatformProbes.logThread("menu(for:)")
     guard menuKind == .contextualMenuForItems else { return nil }
-    PlatformProbes.logPathChecks()
-    return Self.makeSendToMenu()
+    // Reading the store on every right-click means a change in settings shows up in
+    // the next menu, with no Finder restart.
+    let destinations = Self.loadDestinations()
+    menuDestinationIDs.withLock { $0 = destinations.map(\.id) }
+    return SendToMenu.make(destinations: destinations)
   }
 
   // MARK: Menu actions. Finder only delivers actions to methods on this class.
 
   @objc func sendToDestination(_ sender: NSMenuItem) {
-    PlatformProbes.logThread("sendToDestination(_:)")
     let selection = FIFinderSyncController.default().selectedItemURLs() ?? []
-    Log.finder.notice(
-      "Clicked tag \(sender.tag), title \(sender.title, privacy: .public), \(selection.count) items"
-    )
-    PlatformProbes.logFirstFileRead(in: selection)
-
+    let ids = menuDestinationIDs.withLock { $0 }
     let index = sender.tag - 1
-    guard testDestinations.indices.contains(index) else {
+    guard ids.indices.contains(index) else {
       Log.finder.error("No destination for tag \(sender.tag)")
       return
     }
+    Log.finder.notice("Clicked tag \(sender.tag), \(selection.count) items")
+
     let request = SendRequest(
       id: UUID(),
       createdAt: .now,
-      destinationID: testDestinations[index].id,
+      destinationID: ids[index],
       sources: selection.map { $0.path(percentEncoded: false) }
     )
     do {
@@ -71,34 +61,21 @@ final class FinderSync: FIFinderSync {
   }
 
   @objc func editDestinations(_ sender: NSMenuItem) {
-    PlatformProbes.logThread("editDestinations(_:)")
     openHost(.settings)
   }
 
-  // MARK: Menu
+  // MARK: Store
 
-  private static func makeSendToMenu() -> NSMenu {
-    let submenu = NSMenu(title: "Send To")
-    for (index, destination) in testDestinations.enumerated() {
-      let item = NSMenuItem(
-        title: destination.label, action: #selector(FinderSync.sendToDestination(_:)),
-        keyEquivalent: "")
-      // Finder shows copies of these items, and Phase 1 checks whether the tag survives.
-      // Tags start at 1, so a lost tag (0) can't pass for the first destination.
-      item.tag = index + 1
-      submenu.addItem(item)
+  /// Any problem with the file shows as an empty menu. The host's settings window
+  /// explains it and offers a fix.
+  private static func loadDestinations() -> [Destination] {
+    do {
+      return try DestinationStore.load(from: AppGroup.fromMainBundle().destinationsFile())
+        .destinations
+    } catch {
+      Log.failure("Couldn't load destinations", error)
+      return []
     }
-    submenu.addItem(.separator())
-    submenu.addItem(
-      NSMenuItem(
-        title: "Edit Destinations…", action: #selector(FinderSync.editDestinations(_:)),
-        keyEquivalent: ""))
-
-    let sendTo = NSMenuItem(title: "Send To", action: nil, keyEquivalent: "")
-    sendTo.submenu = submenu
-    let menu = NSMenu(title: "")
-    menu.addItem(sendTo)
-    return menu
   }
 
   // MARK: Handoff

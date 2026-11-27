@@ -32,11 +32,20 @@ public struct AppGroup: Sendable {
   /// On macOS it returns a URL even for a group this process isn't entitled to, so a
   /// bad entitlement shows up later, as a failed read or write.
   public func requestInbox() throws(AppGroupError) -> RequestInbox {
+    RequestInbox(folder: try container().appending(path: "Requests", directoryHint: .isDirectory))
+  }
+
+  /// The destinations file inside the group container. It may not exist yet.
+  public func destinationsFile() throws(AppGroupError) -> URL {
+    try container().appending(path: DestinationStore.fileName)
+  }
+
+  private func container() throws(AppGroupError) -> URL {
     guard
       let container = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: identifier)
     else { throw .containerUnavailable(identifier) }
-    return RequestInbox(folder: container.appending(path: "Requests", directoryHint: .isDirectory))
+    return container
   }
 }
 

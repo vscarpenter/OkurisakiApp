@@ -15,6 +15,12 @@ configFiles:
 packages:
   OkurisakiKit:
     path: Packages/OkurisakiKit
+  # Updates for the Developer ID download: Sparkle 2.10.1, pinned to the tag's commit,
+  # because Package.resolved lives in the generated project, which git ignores. The
+  # manifest at that commit holds the checksum of Sparkle's prebuilt binary.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    revision: ab7d71291238df6e0492143b120c9b696a35f603
 targets:
   Okurisaki:
     type: application
@@ -39,6 +45,7 @@ targets:
         product: OkurisakiKit
       - package: OkurisakiKit
         product: CopyEngine
+      - package: Sparkle
   OkurisakiFinder:
     type: app-extension
     platform: macOS

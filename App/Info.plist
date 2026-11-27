@@ -33,6 +33,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
@@ -51,5 +53,9 @@
 	<string>Okurisaki copies the items you send to and from removable drives.</string>
 	<key>OkurisakiAppGroup</key>
 	<string>$(OKURISAKI_APP_GROUP)</string>
+	<key>SUFeedURL</key>
+	<string>https://okurisaki.com/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>G27qfOHYp0vJwBsX1Ept4p/L6KPXMgCNomfzTMUi2SY=</string>
 </dict>
 </plist>

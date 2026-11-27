@@ -121,3 +121,22 @@ struct RequestValidatorTests {
     #expect(validated.missingSources.isEmpty)
   }
 }
+
+@Test("The default existence check counts a broken symbolic link as found")
+func brokenSymbolicLinkCountsAsFound() throws {
+  let folder = FileManager.default.temporaryDirectory
+    .appending(path: "RequestValidatorTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let link = folder.appending(path: "broken link").path(percentEncoded: false)
+  try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "/nowhere/at/all")
+  let inbox = Destination(label: "Inbox", path: "/Users/me/Inbox")
+  let request = SendRequest(
+    id: UUID(), createdAt: .now, destinationID: inbox.id, sources: [link])
+
+  let validated = try RequestValidator().validate(
+    request, against: DestinationStore(destinations: [inbox]), now: .now)
+
+  #expect(validated.sources == [link])
+  #expect(validated.missingSources.isEmpty)
+}

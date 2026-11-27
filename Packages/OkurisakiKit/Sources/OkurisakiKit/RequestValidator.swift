@@ -22,8 +22,11 @@ public struct RequestValidator: Sendable {
 
   public init(
     maxAge: TimeInterval = defaultMaxAge,
-    fileExists: @escaping @Sendable (String) -> Bool = {
-      FileManager.default.fileExists(atPath: $0)
+    fileExists: @escaping @Sendable (String) -> Bool = { path in
+      // lstat, not fileExists(atPath:), which follows links. A symbolic link is an
+      // item in its own right, and the engine copies it as a link, even a broken one.
+      var info = stat()
+      return lstat(path, &info) == 0
     }
   ) {
     self.maxAge = maxAge

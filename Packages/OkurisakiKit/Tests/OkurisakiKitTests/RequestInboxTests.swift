@@ -151,4 +151,125 @@ final class RequestInboxTests {
     }
     #expect(!FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
   }
+
+  // MARK: Sweep
+
+  private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+  /// A request file in the inbox, last changed `age` seconds before `now`.
+  @discardableResult
+  private func makeEntry(_ name: String, age: TimeInterval, size: Int = 10) throws -> URL {
+    try FileManager.default.createDirectory(at: inbox.folder, withIntermediateDirectories: true)
+    let file = inbox.folder.appending(path: name, directoryHint: .notDirectory)
+    try Data(repeating: 0x7B, count: size).write(to: file)
+    try FileManager.default.setAttributes(
+      [.modificationDate: now.addingTimeInterval(-age)],
+      ofItemAtPath: file.path(percentEncoded: false))
+    return file
+  }
+
+  private func inboxEntries() throws -> [String] {
+    try FileManager.default.contentsOfDirectory(atPath: inbox.folder.path(percentEncoded: false))
+      .sorted()
+  }
+
+  @Test("Sweep removes request files older than the maximum age")
+  func sweepRemovesExpiredRequests() throws {
+    try makeEntry("\(UUID().uuidString).json", age: 11 * 60)
+    try makeEntry("junk.txt", age: 60 * 60)
+
+    let removed = try inbox.sweep(now: now, maxAge: 10 * 60)
+
+    #expect(removed == 2)
+    #expect(try inboxEntries().isEmpty)
+  }
+
+  @Test("Sweep keeps request files that could still run")
+  func sweepKeepsFreshRequests() throws {
+    let name = "\(UUID().uuidString).json"
+    try makeEntry(name, age: 60)
+
+    let removed = try inbox.sweep(now: now, maxAge: 10 * 60)
+
+    #expect(removed == 0)
+    #expect(try inboxEntries() == [name])
+  }
+
+  @Test("Sweep removes symbolic links and leaves what they point at")
+  func sweepRemovesLinksWithoutFollowingThem() throws {
+    try FileManager.default.createDirectory(at: inbox.folder, withIntermediateDirectories: true)
+    let outsideFile = root.appending(path: "outside.json")
+    try Data("keep".utf8).write(to: outsideFile)
+    let outsideFolder = root.appending(path: "Outside", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: outsideFolder, withIntermediateDirectories: true)
+    try Data("keep".utf8).write(to: outsideFolder.appending(path: "inside.json"))
+    let manager = FileManager.default
+    try manager.createSymbolicLink(
+      atPath: inbox.folder.appending(path: "file.json").path(percentEncoded: false),
+      withDestinationPath: outsideFile.path(percentEncoded: false))
+    try manager.createSymbolicLink(
+      atPath: inbox.folder.appending(path: "folder").path(percentEncoded: false),
+      withDestinationPath: outsideFolder.path(percentEncoded: false))
+
+    let removed = try inbox.sweep(now: now, maxAge: 10 * 60)
+
+    #expect(removed == 2)
+    #expect(try inboxEntries().isEmpty)
+    #expect(manager.fileExists(atPath: outsideFile.path(percentEncoded: false)))
+    #expect(
+      manager.fileExists(
+        atPath: outsideFolder.appending(path: "inside.json").path(percentEncoded: false)))
+  }
+
+  @Test("Sweep removes pipes and empty folders, and leaves a folder with something in it")
+  func sweepRemovesPipesAndEmptyFolders() throws {
+    try FileManager.default.createDirectory(at: inbox.folder, withIntermediateDirectories: true)
+    let folder = inbox.folder.path(percentEncoded: false)
+    #expect(mkfifo(folder + "/pipe.json", 0o644) == 0)
+    try FileManager.default.createDirectory(
+      atPath: folder + "/empty", withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(
+      atPath: folder + "/full", withIntermediateDirectories: true)
+    try Data("x".utf8).write(to: URL(filePath: folder + "/full/inside.json"))
+
+    let removed = try inbox.sweep(now: now, maxAge: 10 * 60)
+
+    #expect(removed == 2)
+    #expect(try inboxEntries() == ["full"])
+  }
+
+  @Test("Sweep removes a file over the size limit, even a fresh one")
+  func sweepRemovesOversizedFiles() throws {
+    let small = RequestInbox(folder: inbox.folder, maxFileSize: 16)
+    try makeEntry("big.json", age: 5, size: 17)
+    try makeEntry("small.json", age: 5, size: 16)
+
+    let removed = try small.sweep(now: now, maxAge: 10 * 60)
+
+    #expect(removed == 1)
+    #expect(try inboxEntries() == ["small.json"])
+  }
+
+  @Test("Sweep refuses an inbox that's a symbolic link and touches nothing behind it")
+  func sweepRefusesALinkedInbox() throws {
+    let elsewhere = root.appending(path: "Elsewhere", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    let old = elsewhere.appending(path: "old.json")
+    try Data("keep".utf8).write(to: old)
+    try FileManager.default.setAttributes(
+      [.modificationDate: now.addingTimeInterval(-3600)],
+      ofItemAtPath: old.path(percentEncoded: false))
+    // The URL form, because a path ending in a slash can't name a link that's new.
+    try FileManager.default.createSymbolicLink(at: inbox.folder, withDestinationURL: elsewhere)
+
+    #expect(throws: RequestInboxError.unsafeInbox) {
+      try inbox.sweep(now: now, maxAge: 10 * 60)
+    }
+    #expect(FileManager.default.fileExists(atPath: old.path(percentEncoded: false)))
+  }
+
+  @Test("Sweep does nothing when the inbox doesn't exist yet")
+  func sweepOfMissingInboxDoesNothing() throws {
+    #expect(try inbox.sweep(now: now, maxAge: 10 * 60) == 0)
+  }
 }

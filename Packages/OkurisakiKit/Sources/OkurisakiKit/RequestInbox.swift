@@ -40,7 +40,7 @@ public struct RequestInbox: Sendable {
   /// swapped in between the check and the read. The file goes even when it fails to
   /// decode, because a bad request should never get a second chance.
   public func take(id: UUID) throws -> SendRequest {
-    let directory = try openFolder(for: id)
+    guard let directory = try openFolder() else { throw RequestInboxError.notFound(id) }
     defer { close(directory) }
     let name = fileName(for: id)
     let data = try readRegularFile(named: name, in: directory, id: id)
@@ -50,7 +50,9 @@ public struct RequestInbox: Sendable {
     return request
   }
 
-  private func openFolder(for id: UUID) throws -> Int32 {
+  /// Opens the inbox folder without following a symbolic link, or returns nil when it
+  /// doesn't exist yet.
+  private func openFolder() throws -> Int32? {
     // The file system form drops the trailing slash. With it, open() follows a
     // symbolic link at the last component even with O_NOFOLLOW.
     // errno is captured inside the closure, before anything else can overwrite it.
@@ -61,12 +63,72 @@ public struct RequestInbox: Sendable {
     guard let (directory, openError) = opened else { throw RequestInboxError.unsafeInbox }
     guard directory >= 0 else {
       switch openError {
-      case ENOENT: throw RequestInboxError.notFound(id)
+      case ENOENT: return nil
       case ELOOP, ENOTDIR: throw RequestInboxError.unsafeInbox
       default: throw POSIXError(POSIXErrorCode(rawValue: openError) ?? .EIO)
       }
     }
     return directory
+  }
+
+  /// Removes what should never run: anything that isn't a regular file, request files
+  /// older than `maxAge`, and files over the size limit. A folder goes only when it's
+  /// empty. It works inside the opened folder and never follows a symbolic link, so it
+  /// can't remove anything outside the inbox.
+  ///
+  /// - Returns: How many entries it removed.
+  @discardableResult
+  public func sweep(now: Date, maxAge: TimeInterval = RequestValidator.defaultMaxAge) throws
+    -> Int
+  {
+    guard let directory = try openFolder() else { return 0 }
+    defer { close(directory) }
+    var removed = 0
+    for name in try entryNames(in: directory) {
+      var info = stat()
+      guard fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
+      let removal: Int32? =
+        switch info.st_mode & S_IFMT {
+        case S_IFREG:
+          isExpiredOrOversized(info, now: now, maxAge: maxAge) ? unlinkat(directory, name, 0) : nil
+        case S_IFDIR:
+          // Fails on a folder with anything in it, which stays.
+          unlinkat(directory, name, AT_REMOVEDIR)
+        default:
+          unlinkat(directory, name, 0)
+        }
+      if removal == 0 {
+        removed += 1
+      }
+    }
+    return removed
+  }
+
+  private func isExpiredOrOversized(_ info: stat, now: Date, maxAge: TimeInterval) -> Bool {
+    let modified =
+      TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9
+    return info.st_size > maxFileSize || now.timeIntervalSince1970 - modified > maxAge
+  }
+
+  /// The raw names in the opened folder, as C strings, so a name that isn't valid UTF-8
+  /// can still be removed.
+  private func entryNames(in directory: Int32) throws -> [[CChar]] {
+    let copy = dup(directory)
+    guard copy >= 0, let listing = fdopendir(copy) else {
+      if copy >= 0 { close(copy) }
+      throw lastPOSIXError()
+    }
+    defer { closedir(listing) }
+    var names: [[CChar]] = []
+    while let entry = readdir(listing) {
+      var name = withUnsafeBytes(of: entry.pointee.d_name) { raw in
+        Array(raw.prefix(Int(entry.pointee.d_namlen))).map { CChar(bitPattern: $0) }
+      }
+      guard name != [0x2E], name != [0x2E, 0x2E] else { continue }
+      name.append(0)
+      names.append(name)
+    }
+    return names
   }
 
   private func readRegularFile(named name: String, in directory: Int32, id: UUID) throws -> Data {

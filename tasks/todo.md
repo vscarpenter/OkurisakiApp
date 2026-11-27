@@ -1,112 +1,108 @@
-Tier: non-trivial. Phase 3 adds a package library, file operations that must never overwrite, notifications, and changes to the host's launch path.
+Tier: non-trivial. Phase 4 adds a third-party dependency, changes what the app sends over the network, adds a release script that signs and notarizes, and changes public pages.
 
-# Phase 3: the copy engine
+# Phase 4: release version 1 with Sparkle
 
-Spec: `tasks/spec.md`. Vinny approved Phase 3 end to end on Nov. 27, 2026, including the checkpoint commits on `build/v1`. Pushing still needs his approval. The Phase 2 plan and review record are in commit `f096ef7`.
+Spec: `tasks/spec.md`. ADR: `docs/adr/0003-sparkle-updates.md`. Vinny approved the plan on Nov. 27, 2026, at about 3:30 PM Central, with Sparkle's default update prompt and a new signing key. Publishing (uploading the DMG and appcast, deploying the site) waits for his explicit approval. The Phase 3 plan and review record are in commit `3eeb875`.
 
-- [x] Write `tasks/spec.md` and this plan
-- [x] Dashboard for Phase 3
-- [ ] Finder naming check with Vinny, in `build/manual-test/naming`. Moved to Phase 4's pre-publish gate
-- [x] `CopyEngine` library and test target in the package
-- [ ] `CopyNamer`, test-first (done), then adjusted to Finder's rules (waits on the naming check)
-- [x] `CopyEngine`: copy, collisions, destination problems, item failures, links, packages, placeholders, volume, and names, test-first
-- [x] `CopySummary`, test-first
-- [x] `RequestInbox.sweep` and the validator's broken-link fix, test-first
-- [x] Timing: a same-volume clone and 5 GB into a temporary disk image
-- [x] exFAT, FAT32, and HFS+ in temporary disk images. This found and fixed a race that let two batches replace each other's copies on exFAT and FAT32
-- [x] Host: copy each validated request, notify, reveal on click, sweep at launch, no window on a notification launch
-- [x] Host: settings note when notifications are off, the guide's privacy line, and Info.plist usage text
-- [x] Generate, build, test, lint, and install
-- [x] `docs/manual-test.md` and `scripts/make-test-fixtures.sh`. The auto-mode classifier blocked my run of the script, so Vinny runs it as the checklist's second step. He ran it on Nov. 27 at 08:44 Central, and every item came out right: the 255-byte name, `locked.txt` at `000`, `Read Only` at `555`, 1,000 files in `Many`, and the deny-delete ACL on `Shared`
-- [x] ADR and lessons
-- [x] Independent review, fixes, and one re-review of any BLOCKING fix
-- [ ] Manual checklist with Vinny. Moved to Phase 4's pre-publish gate, run on the 1.0.0 release build
-- [x] Checkpoint report and commits
+- [x] Phase 3 checkpoint commits, `f63fb0d` through `3eeb875`, after lint, both package suites, the build, and the Xcode test run passed
+- [x] Dashboard for Phase 4
+- [x] Sparkle 2.10.1 in `project.yml`, host only
+- [x] EdDSA key in the login keychain under the account `okurisaki`; feed and public key in Info.plist
+- [x] `Updater`: Sparkle's standard controller with gentle reminders as a notification, routed through `ResultNotifier`
+- [x] "Check for Updates…" in the app menu, and `UpdatesBar` in settings
+- [x] Version 1.0.0, build 2, and `docs/releases/1.0.0.md`
+- [x] `scripts/release.sh` and its refusals (red runs below)
+- [x] Spec and ADR 0003
+- [x] Green run: 1.0.0 and a throwaway 1.0.1 into a scratch site. Four notarizations Accepted, and Gatekeeper accepted each DMG and app
+- [x] Local update test: 1.0.0 to 1.0.1 from a local feed, and the request Sparkle sends. Results in ADR 0003
+- [x] `LSApplicationCategoryType` set to Utilities, which clears the archive's only warning
+- [x] Site go-live prep on the site repo's `release-1.0` branch, not deployed
+- [x] Independent reviews of the app diff and the site branch, and fixes (Review below)
+- [x] Notice test: a background check posts one notice and opens no window. Results in ADR 0003
+- [x] Re-review of the app fixes: no BLOCKING or IMPORTANT findings left but I8. Its six NITs are fixed (R1 to R6), with R3 meaning the real 1.0.0 build is the rewritten script's first green run with real tools
+- [ ] Re-review of the site's BLOCKING fixes
+- [ ] Phase 4 checkpoint commits
+- [ ] Real 1.0.0 built with `release.sh` from the committed tree into the site checkout
+- [ ] Pre-publish gate with Vinny (below)
+- [ ] Publish, only with Vinny's approval
 
-## Before manual tests
+## Pre-publish gate
 
-Vinny removes the STATIC FILES and BLOG POSTS destinations, because they point at real folders. Phase 3 copies for real, and the kickoff keeps copy tests out of his folders.
+These need Vinny, because only he can click in Finder and in Sparkle's windows. Run them on the real 1.0.0 release build, installed from its DMG.
+
+1. Remove the STATIC FILES and BLOG POSTS destinations first, because they point at real folders.
+2. The Phase 3 naming check in `build/manual-test/naming`, then `docs/manual-test.md`.
+3. Settings: both update switches (the download switch is dimmed while checks are off) and "Check for Updates…". The app menu's "Check for Updates…".
+4. The in-app update from 1.0.0 to the test 1.0.1: the notice, the update window, and the Send To menu afterward. Recipe:
+   - Start the test server on the scratch site from the update test: `python3 -I serve.py site requests.jsonl` in the session scratchpad's `update-test` folder. A reboot can clear that folder, and then the test builds need rebuilding.
+   - `defaults write dev.vinny.okurisaki SUFeedURL -string http://127.0.0.1:8765/appcast.xml` and `defaults write dev.vinny.okurisaki SUEnableAutomaticChecks -bool YES`, with no `SULastCheckTime`, so Sparkle checks at launch.
+   - Quit Okurisaki, then `open -g /Applications/Okurisaki.app --args -OkurisakiSkipLaunchWindow YES`, so no window brings the app forward first. The notice arrives within seconds. Click it and install 1.0.1.
+   - Afterward, delete every `SU` key in `dev.vinny.okurisaki` and reinstall 1.0.0 from its DMG. The test 1.0.1 uses build 3, which the real 1.0.1 needs, so a Mac left on it wouldn't be offered the real one.
+5. With notifications for Okurisaki turned off in System Settings, the same recipe opens the update window directly, and it takes focus (dashboard question on whether that's acceptable).
+6. Back up the signing key: `generate_keys --account okurisaki -x <file>`, stored somewhere safe.
 
 ## Red/green evidence
 
-All runs use `swift test --package-path Packages/OkurisakiKit`.
+`release.sh` refusals, each run with `sh scripts/release.sh` on Nov. 27, 2026. Each exited 1 before building anything.
 
-| Unit | Red | Green |
+| Input | Message |
+|---|---|
+| No `NOTARY_PROFILE` | "set NOTARY_PROFILE to a notarytool keychain profile" |
+| Uncommitted sources | "the sources have uncommitted changes. Commit them, or set ALLOW_DIRTY=1 for a test build" |
+| No site checkout | "there's no site checkout at … Set SITE_DIR" |
+| The DMG already exists | "Okurisaki-1.0.0.dmg is already in …/downloads" |
+| Build 2 against an appcast at build 2 | "build 2 isn't above build 2 in appcast.xml. Raise CURRENT_PROJECT_VERSION" |
+| No release notes | "there are no release notes at docs/releases/1.0.0.md" |
+
+The review fixes. Red ran from a scratch harness against the script as reviewed. Green is `sh scripts/test-release.sh`, the same cases as a committed test that checks each result: 9 passed. It runs the real script with a stub `xcodegen` that stops it at the build step, and runs single functions against stubs.
+
+| Case | Red | Green |
 |---|---|---|
-| `CopyNamer` | `cannot find 'CopyNamer' in scope` | 7 tests in 1 suite passed |
-| `CopyEngine` | `cannot find type 'CopyEngine' in scope` | 29 tests in 2 suites passed |
-| `CopySummary` | `cannot find type 'CopySummary' in scope` | 6 tests in 1 suite passed |
-| `RequestInbox.sweep` | `value of type 'RequestInbox' has no member 'sweep'` | 18 inbox tests passed |
-| Validator: a broken link counts as found | `Expectation failed: validated.sources == [link]` | 66 tests in 9 suites passed |
-| A destination that disappears partway | `Expectation failed: report.failed == paths(Array(items[1...]))`, after a first red that was only the missing case | 40 tests in 5 suites passed |
-| Locks, ACLs, and read-only folders (from the review) | 5 new tests in `CopyPermissionTests` failed: the rename refused locked and deny-delete items, read-only folders failed with `EACCES`, and a failed folder of locked files left 9 items. After lifting the protections, a locked folder still failed as `notPermitted`, because cloning applies the lock before filling the folder | With the non-cloning retry on `EACCES` or `EPERM`, 46 tests in 6 suites passed in 3 of 3 runs, and the volume suite passed |
-| A destination problem's title gives the count | `destinationProblems` failed for each problem after the assertion change | 46 tests in 6 suites passed |
-| exFAT and FAT32: two batches at once | `Expectation failed: copies.count == 2 * count`, on exFAT in 3 of 3 runs and on FAT32 in 1 of 3. HFS+ passed | With the placeholder claim, 3 tests passed on all three file systems in 5 of 5 runs |
+| `ALLOW_DIRTY=1` with no `SITE_DIR` | Passed preflight and reached the build, aimed at the real site | "ALLOW_DIRTY=1 needs SITE_DIR set to a scratch site, so a test build can't reach the real one" |
+| An appcast with no `sparkle:version` | Exited with no message | Treats the highest as 0 and goes on to the build |
+| A relative `SITE_DIR` | "there's no site checkout at missing-site", resolved against the repo | Names the caller's folder in full |
+| notarytool exits 1 on Invalid | Printed "notarizing" and exited with no log and no message | Prints Apple's log, then "notarization of Okurisaki-app.zip returned Invalid (submission abc-123)" |
+| `generate_appcast` fails | The DMG was already in the site, so a rerun was refused (by reading) | Exit 1, and the site still holds only its old DMG and feed |
+| `generate_appcast` works | n/a | The site gets the new DMG, its notes, and the new feed |
 
-`OtherVolumeTests` runs with `OKURISAKI_VOLUMES=1`. Its collision and exclusive-rename tests passed before the fix, because one batch alone was safe. They pin down behavior, so they aren't red/green evidence.
+A real Invalid notarization wasn't produced on purpose. It would add a rejected submission to the team's notary history, and the stub covers both of notarytool's possible exit codes.
 
-Timing, with `OKURISAKI_TIMING=1`: 5 GiB copied in 0.01 seconds on the same volume, a clone, and in 1.86 seconds into a sparse APFS disk image on the same SSD. The run took 8.7 seconds, mostly writing the source. Free space was 385 GiB before and after, and no image stayed mounted.
-
-The engine suite passed 8 runs in a row, so the two-batch race test isn't flaky. A one-run mutation that swapped the exclusive rename for a plain `rename` failed 5 tests with 10 issues: the collision, the source already in the destination, the race, the normalization collision, and the long name. The source was restored byte for byte.
-
-## Assumptions
-
-- On Nov. 27, 2026, at 3:30 PM Central, Vinny approved Phase 3 without the naming check or the manual checklist. I read that as accepting Phase 3 as built. Both checks move to the gate before publishing version 1, against the 1.0.0 release build, because that build copies real people's files.
-- "I approve the full build" covers Phase 3 through its checkpoint commits, not Phase 4.
-- Batches may run at the same time. The exclusive rename keeps names safe, and queueing isn't in the spec.
-- Clicking a notification opens the destination folder in Finder. It doesn't select the copied items, because the kickoff asks to reveal the destination.
-
-## Resuming From Here
-
-- Done: everything except Vinny's checks. That covers the package and host work, the other-volume tests, ADR 0002, the lessons, and the independent review with its re-review. All suites, the strict lint, the build, and the install pass. Nothing is committed yet.
-- Next: Phase 4, the release with Sparkle. The Phase 3 checkpoint commits are on `build/v1`. The naming check and `docs/manual-test.md` run before publishing, on the 1.0.0 release build, and `CopyNamer` follows the naming results if they differ.
-- On Nov. 27 at 08:48 Central, Vinny said all four steps were done. The fixture script had run, and the Finder menu listed three destinations. The other two checks hadn't run:
-  - `naming/to` hadn't changed since I made it at 00:59.
-  - The app's log showed three copies all day, all of one photo, `root.jpg`: one to a destination named Photos, then two to Inbox. The second Inbox copy launched the app and made `root 2.jpg`.
-  - No checklist item was sent, Archive was empty, and the Archive, Read Only, and Inner destinations weren't in the menu. So nothing from the checklist is recorded as passing.
-- Blockers: the naming check and the manual checklist, both Vinny's.
-- Needs decision: the forged-request cases (dashboard Q14) and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15).
-
-## Side task: the app icon (Nov. 27, 2026)
-
-Vinny asked whether `assets/Okurisaki-logo.png` could be the app icon. It can. `App/Assets.xcassets/AppIcon.appiconset` holds all 10 macOS sizes, drawn on Apple's 824-in-1024 continuous-corner grid with a soft shadow. XcodeGen's preset already sets `ASSETCATALOG_COMPILER_APPICON_NAME` to `AppIcon`, so `project.yml` is unchanged. The build ships `AppIcon.icns` and `Assets.car`, and `NSWorkspace.icon(forFile:)` shows the icon on macOS 27.2 with no gray tile.
-
-- [x] Icon set, generate, build, and check the installed app's icon
-- [x] Checkpoint commit, with the Phase 3 commits
-
-The landing page lives in its own repo, `~/Projects/okurisaki.com`, and records its own state there.
+The Sparkle code is wiring with no logic of its own, and there's no app test target, so criteria 3, 4, and 7 are verified end to end.
 
 ## Review
 
-A read-only reviewer reviewed the diff on Nov. 27, 2026. It had the kickoff, the spec, the plan, both ADRs, and `AGENTS.md`, not my summary. Its verdict was "needs changes," with no path that overwrites or deletes a user's file.
+Reviewers in fresh contexts got the request and the spec, not a summary. Neither found a BLOCKING issue in the app. The site review found two.
 
-| Finding | Severity | Outcome |
-|---|---|---|
-| Locked items and folders whose ACL denies deleting fail to copy and leave a hidden copy behind | BLOCKING | Fixed. The engine lifts the lock and ACL for the rename and puts them back, and cleanup clears them first. Five new tests went red first |
-| Read-only folders fail to copy when cloning | BLOCKING | Fixed. A folder that fails with `EACCES` or `EPERM` gets a second try without cloning |
-| ADR 0001's forged-request cases didn't run before Phase 3 | IMPORTANT | Waiting on Vinny, as dashboard Q14. The default moves them to Phase 4's Developer ID test, and ADR 0002 records that |
-| A destination problem's title drops the item count | IMPORTANT | Fixed. The spec records the changed assertion |
-| No test forces a rename failure other than a taken name, and folder and package collisions run only on other volumes | IMPORTANT | Added an APFS folder and package collision test. Declined the forced rename failure, because nothing triggers one reliably without a test seam. The locked-folder cleanup test covers the hard cleanup path |
-| A folder holding a named pipe fails with "(error 45)" | NIT | Recorded in ADR 0002 as a known limit |
-| `errno` read inside a log call, and an unchecked placeholder removal | NIT | Fixed |
-| `~/Library/CloudStorage` is missing from the privacy hint | NIT | Declined. I haven't verified which setting governs File Provider access, so the hint could point at the wrong place |
-| The usage text says "from," but a destination there prompts too | NIT | Fixed to "to and from" |
-| `CopyEngineTests.swift` is over 400 lines | NIT | Fixed. The permission tests moved to `CopyPermissionTests.swift` |
-| Each batch blocks a shared thread | NIT | Recorded in ADR 0002 as a known limit |
-| A launch with saved window state might show no window (unverified) | Risk | Fixed. The host checks `launchUserNotificationUserInfoKey`, which marks only a notification launch |
+App findings:
 
-The re-review of the fixes found nothing BLOCKING. Both fixes held in its own probes, including a file with both a lock and a deny-delete ACL, and a destination with an inherited ACL. It raised:
+- I1, the update notice dead-ends without the App Group container: fixed. `ResultNotifier` lives outside `Services`, and settings is wired in once the windows exist.
+- I2, with notifications denied, the update window takes focus: kept, because the spec says the window opens instead. Gate step 5 checks it, and the dashboard asks Vinny.
+- I3, a failed appcast step strands the DMG, and some failures exit silently: fixed. The appcast is built in a staging copy, the build-number grep can't end the script, `stapler` prints its errors, and an exit trap says the script stopped and whether the site changed.
+- I4, a dirty test build could land in the real site: fixed. `ALLOW_DIRTY=1` needs `SITE_DIR`.
+- I5, no red run for a rejected notarization, and `set -e` could skip the log: fixed. The status decides, whatever notarytool's exit code, with a stub red/green run.
+- I6, no runtime evidence for the notice, and a wrong timing row: fixed. The ADR row is corrected, the notice test ran, and gate step 4 has a recipe that works.
+- I7, two stray extension registrations: fixed. Both unregistered with `pluginkit -r`.
+- I8, `AGENTS.md` still says version 1 makes no network calls: needs Vinny, since agents don't edit `AGENTS.md` uninvited.
+- Fixed NITs: N1 (a notice unless the app is in front), N2 (switches write only on a click), N3 (values move to the main thread), N4 (the menu item dims while Sparkle is busy), N7 (usage line), N8 (verifies the app inside the DMG), N9 (dirty check covers notes and scripts), N10 (`printf`), N11 (relative `SITE_DIR`), N12 (checks the built version), N13 (pins Sparkle's commit), N16 (no profile name in the repo).
+- N6 is settled by N1: after a notice click, the app is in front, so Sparkle shows the window itself if its launch check finds the update.
+- Declined: N5, because Sparkle's window works without the Dock icon, which is how it always looks for this background app. N14, because dev builds ask before checking, and the notice test used one. N17, because "Install and Relaunch" during a copy ends it the same way Quit does, which is Phase 3 behavior. The dashboard asks Vinny about it.
+- N15 is in gate step 4.
 
-| Finding | Severity | Outcome |
-|---|---|---|
-| A folder that fails with a real permission error gets the second, non-cloning pass, so a failing copy can take twice as long, and a nearly full disk can report "not enough space" | IMPORTANT | Recorded in ADR 0002. Avoiding it means walking every folder before copying, which slows the common case to speed up a failure |
-| Two more `errno` reads inside log calls | NIT | Fixed. `restore` returns the first error |
-| The spec lacked rows and stubs for locks, ACLs, and read-only folders | NIT | Fixed |
-| A copy of a deny-delete folder keeps the ACL, so it can't go to the Trash | NIT | Recorded in ADR 0002, and check 23 compares it with Finder's copy |
-| The ACL is lifted from every item that has one, not only after a failed rename | NIT | Declined. The restore puts it back, and lifting after a failure needs a second retry path in the claim loop |
-| The locked-file tests don't check that the source stays locked | NIT | Fixed |
-| Whether macOS 27 sets `launchUserNotificationUserInfoKey` for a click on this kind of notification | Unverified | Manual check 13 decides. If the key is missing, settings opens beside Finder, which is harmless |
+Site findings, fixed on `release-1.0` in `c2fe427`, `6709d2a`, `30102ff`, and `4b2c2a7`: both BLOCKING privacy claims (automatic downloads, and the folders to remove), all five IMPORTANT deploy and test gaps, and every NIT. `deploy.sh` now needs Node, because the release check moved into `tests/release.mjs`.
 
-The reviewer's scratch builds, about 200 MB, are in the system temp folder as `review-build` and `review-probe-build`. Its cleanup was denied, so they wait for Vinny.
+## Assumptions
 
-Final verification on Nov. 27, 2026, at 01:49 Central: strict lint clean, `swift test` with 66 and 46 tests passing, `xcodebuild build` and `test` passing, and `scripts/install-dev.sh` leaving one registration, from /Applications.
+- Phase 4 covers the release. The kickoff's open-source items (license, contributing guide, changelog, `Local.xcconfig.example`, GitHub Actions, README) wait for a later step. Dashboard Q16 holds this default.
+- Vinny's approval of Phase 3 accepted it as built. Its naming check and manual checklist moved to the pre-publish gate.
+- The release notarizes with a notarytool profile already stored for Vinny's team. Its name stays out of the repo.
+- `scripts/release.sh` isn't executable, because the harness refused `chmod +x`. It runs as `sh scripts/release.sh`.
+- The review fixes changed the spec in three places, listed for Vinny to confirm: the download switch, a notice whenever the app isn't in front, and the `release.sh` staging and test-build rules.
+
+## Resuming From Here
+
+- Done: everything checked above. Nothing in Phase 4 is committed yet.
+- Next: the two re-reviews, the checkpoint commits, then the real 1.0.0 build into the site checkout and the pre-publish gate.
+- Installed now: a Debug build of 1.0.0 (build 2) from the current tree, with its test `SU` defaults deleted. The notice test may have left an "Okurisaki 1.0.1 is available" notification in Notification Center.
+- Blockers: the pre-publish gate and publishing, both Vinny's.
+- Needs decision: the `AGENTS.md` network rule (I8), focus with notifications off (I2), relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15).
+- The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.

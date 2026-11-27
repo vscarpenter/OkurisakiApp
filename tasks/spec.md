@@ -1,152 +1,59 @@
-# Phase 3 spec: the copy engine
+# Phase 4 spec: release version 1 with Sparkle
 
-Source: `docs/kickoff.md` (Phase 3), the approved `docs/plan.md` (Copy engine, Notifications, Progress window, Treating requests as untrusted, and the Phase 3 test plan), and `docs/adr/0001-architecture.md`. The Phase 2 spec is in git history.
+Approved by Vinny on Nov. 27, 2026: ship version 1 as a Developer ID download from okurisaki.com, add Sparkle before shipping, use Sparkle's default update prompt, and create the update signing key. This reverses two kickoff items: automatic updates were a version 1 non-goal, and version 1 made no network calls. ADR 0003 records the change. The kickoff's open-source items (license, contributing guide, changelog, `Local.xcconfig.example`, GitHub Actions, README) are out of this spec.
 
 ## Goal
 
-Choosing a destination in Send To copies every selected item into that folder, off the main actor, and never overwrites anything. One notification reports the result, and clicking it shows the destination in Finder. A failure says what went wrong and what to do about it.
-
-The kickoff's definition of done: all tests pass, and Vinny completes a manual checklist in `docs/manual-test.md`.
+A notarized DMG of Okurisaki 1.0.0 that updates itself through Sparkle from `https://okurisaki.com/appcast.xml`, a release script that produces it, and a site ready to go live. Nothing is uploaded until Vinny approves publishing.
 
 ## Inputs and outputs
 
-- Input: a request that passed validation, with its destination looked up in the store after the bookmark refresh, and the request's sources in Finder's order.
-- A new package library, `CopyEngine`, holds `CopyEngine`, `CopyNamer`, `CopyReport`, and `CopySummary`. The host links it. The extension doesn't.
-- `CopyEngine.copy(_:into:)` is `@concurrent`. It copies one item at a time, in order, and returns a `CopyReport`: each item copied and its new name, each item that failed and why, or the destination problem that stopped the batch.
-- Each item is copied to a hidden temporary name in the destination, then takes its final name with an exclusive rename. A name in use moves on to the next Finder-style name. Nothing is ever overwritten, and a failed item leaves nothing behind.
-- The host posts one notification per batch. Its title and body come from `CopySummary`, which the package tests. Clicking it shows the destination folder in Finder, or settings when the folder is missing.
-- The host logs every report, with counts public and names personal.
-- At launch, the host sweeps the request inbox. It removes anything that isn't a regular file, and request files older than 10 minutes, without following links.
-- Settings shows a note when notifications are off. The first-launch guide warns about the privacy prompt. The host's Info.plist explains each folder access macOS may ask about.
-- `docs/manual-test.md` holds the manual checklist.
+- Inputs: the committed tree, `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Base.xcconfig`, the gitignored `Config/Local.xcconfig`, a notarytool keychain profile named by `NOTARY_PROFILE`, the EdDSA key in the keychain under the account `okurisaki`, and release notes at `docs/releases/<version>.md`.
+- Outputs of `scripts/release.sh`: a stapled `Okurisaki-<version>.dmg` holding a stapled app, copied to the site's `downloads/`, and the site's `appcast.xml` with a signed entry for it. The site defaults to `../okurisaki.com`, and `SITE_DIR` overrides it. The script builds the new appcast in a staging copy and changes the site only in its last step.
 
 ## Constraints
 
-- Swift 6 language mode with complete concurrency checking. The engine is a nonisolated struct with one `@concurrent` method. The host keeps main-actor default isolation.
-- Copies go through `copyfile(3)` with `COPYFILE_CLONE`, so same-volume copies on APFS are clones. A selected symbolic link is copied as a link, never followed.
-- No new dependencies and no network calls.
-- Tests run only in temporary folders. The 5 GB timing test and the exFAT, FAT32, and HFS+ tests run only when an environment variable asks for them. Each makes its own temporary disk image and removes it when it's done.
-- Labels and paths are personal data in both targets' logs.
-- Notification text follows vinny-voice.
-- Version 1 copies. It never moves or deletes a source.
+- Sparkle 2.10.1, pinned to the tag's commit, linked by the host app only. The Finder extension makes no network calls.
+- `SUFeedURL` is `https://okurisaki.com/appcast.xml`, and `SUPublicEDKey` holds the public key. `SUEnableAutomaticChecks` stays unset, so Sparkle asks on the second launch. System profiling stays off.
+- A scheduled update found while the app isn't in front arrives as a notification, including one found right after a launch from Finder. Clicking it brings Sparkle's window forward. When Sparkle would show its window right away with the app in front, it does. (Changed after review: Sparkle's own rule would also show the window in the first seconds after any launch.)
+- Settings has a switch for automatic checks, a switch for Sparkle's "Automatically download and install updates" that works only while checks are on, and a "Check for Updates…" button. The app menu has "Check for Updates…", dimmed while Sparkle is checking. (The download switch was added after review, because Sparkle offers that choice and the privacy page says where to change it.)
+- The app and the DMG are both notarized and stapled. The DMG is signed with the same Developer ID certificate as the app, named by its fingerprint because the keychain holds four with the same name.
+- Each release's build number is higher than every build in the appcast.
+- No push, tag, upload, or deploy without Vinny's approval.
 
 ## Edge cases
 
 | Case | Behavior |
 |---|---|
-| Name collision | Keep both, with Finder's numbering, as checked on this Mac |
-| Source already in the destination | A collision, so it gets the next name |
-| Destination inside a selected folder, or the folder itself | That item fails ("can't be copied into a folder inside itself"). The rest copy |
-| Destination missing, unmounted, or not a folder | The batch fails with one notification |
-| Destination disappears partway, as when a drive is unplugged | The items already copied stay. That item and the rest fail as "disappeared," and the engine stops trying |
-| Destination not writable, locked, or read-only | The batch fails with one notification that names the cause |
-| Source unreadable (file permissions) | The item fails. The rest copy |
-| Source blocked by macOS privacy (`EPERM`) | The item fails. Under Desktop, Documents, Downloads, iCloud Drive, or `/Volumes`, the message names Privacy & Security › Files & Folders |
-| A folder fails partway | The partial copy is removed, so nothing is left behind, even when it holds locked items or read-only folders |
-| A locked item, or a folder whose ACL denies deleting it | Copied, and the copy keeps its lock or ACL. The source keeps them too |
-| A read-only or locked folder, or an item holding one | Copied without cloning, with its permissions and lock |
-| Some items fail | The rest copy, and the notification reports both counts |
-| Source missing or relative | The item fails as missing |
-| Symbolic link, including a broken one | Copied as a link |
-| App bundle or other package | Copied whole |
-| A file that isn't downloaded (iCloud, other File Provider placeholders) | Skipped and reported, with "download it first." A folder that holds placeholders downloads them as it copies (a known limit) |
-| Very long name | The base name is trimmed at a character boundary so the numbered name fits in 255 bytes |
-| Names with emoji or accents | Copied unchanged. On APFS, a name in either normalization form collides with the other |
-| 1,000 items | All copy, in order, in one batch |
-| Two batches at once | Allowed. The exclusive rename keeps them from taking the same name |
-| A destination on exFAT or FAT32 | Those can't rename exclusively, so an exclusive placeholder claims the name first. Two batches at once still never replace each other's copies |
-| Notifications off | The copy still runs, results go to the log, and settings shows a note |
+| Notifications are off or denied | The update window opens instead of the notice |
+| The App Group container is unavailable | Updates and their notice still work, because the updater and the notification delegate live outside the services that need the container |
+| Build number not above the appcast's highest | `release.sh` stops before building |
+| A DMG for this version already exists in `downloads/` | `release.sh` stops before building |
+| Uncommitted changes in the sources, release notes, or scripts | `release.sh` stops, unless `ALLOW_DIRTY=1` for a local test build |
+| `ALLOW_DIRTY=1` without `SITE_DIR` | `release.sh` stops before building, so a test build can't reach the real site |
+| The appcast has no build numbers | `release.sh` treats the highest as 0 instead of stopping silently |
+| `Config/Local.xcconfig` overrides the version | `release.sh` stops before notarizing |
+| A step fails after the build, including `generate_appcast` | The site is left as it was, and the script says it stopped |
+| No release notes for the version | `release.sh` stops before building |
+| Notarization returns anything but Accepted | `release.sh` prints Apple's log and stops, whatever notarytool's exit code |
+| Sparkle replaces the app while Finder's extension runs | The Send To menu keeps working after the update |
 
 ## Out of scope
 
-Moving files, cancelling a copy, and a progress window, unless the timing run shows one is needed. Also out: downloading placeholders on purpose, queueing batches, delaying quit while a copy runs, the README, and the release scripts (Phase 4).
+Delta updates, update channels, a Homebrew cask, a Mac App Store edition, the kickoff's open-source items, and uploading anything.
 
-## Changed assertions
+## Acceptance criteria and verification
 
-- `CopySummaryTests.destinationProblems` expected the title "Couldn't copy to Inbox." The kickoff asks for the item count when a copy fails too, so it now expects "Couldn't copy 3 items to Inbox." The independent review caught this.
-
-## Acceptance criteria
-
-1. Each kickoff case has a unit test that runs in a temporary folder and passes: a name collision, a source already in the destination, a destination inside a selected folder, a missing destination, a permission failure, a partial batch, symbolic links, packages, a file that isn't downloaded, 1,000 items, and emoji, accented, and very long names.
-2. `CopyNamer`'s tests follow Finder's naming as Vinny's Finder check on this Mac shows it.
-3. `CopySummary`'s tests cover every title and every failure message.
-4. The inbox sweep's tests cover expired files, fresh files, links, pipes, folders, oversized files, and a linked inbox.
-5. The validator counts a broken symbolic link as found.
-6. A Send To click copies the items and posts one notification, with the host running and with it quit. Clicking the notification shows the destination in Finder.
-7. Vinny completes `docs/manual-test.md`, including the privacy prompts for Desktop, Documents, and Downloads.
-8. The ADR records the clone and 5 GB timings, the progress-window decision, Finder's naming rules, and the known limits.
-9. `xcodebuild build`, `xcodebuild test`, `swift test`, and strict lint pass, and `scripts/install-dev.sh` installs a sole registration.
+1. The host links Sparkle 2.10.1 and the extension doesn't. Check: the built app's `Contents/Frameworks` and the extension's linked libraries (`otool -L`).
+2. Info.plist carries the feed and key. Check: `plutil -p` on the release build.
+3. A scheduled update in the background posts one notice. Clicking it opens Sparkle's window. Check: a local notice test with a scheduled check, then Vinny clicking.
+4. Settings and the menu offer the check, and both switches follow Sparkle's settings. Check: Vinny, in the pre-publish checks.
+5. `release.sh` refuses each bad input in the edge-case table. Check: one red run per refusal, recorded in `tasks/todo.md`.
+6. `release.sh` produces a DMG that Gatekeeper accepts, holding a stapled app. Check: `spctl -a -t open --context context:primary-signature` on the DMG, `spctl -a -t exec` and `stapler validate` on the app inside.
+7. Sparkle updates an installed 1.0.0 to a test 1.0.1 from a local feed, verifying the EdDSA signature, and the Send To menu works afterward. Check: the local update test, with Vinny confirming the menu.
+8. The site's download, appcast, privacy text, and deploy passes are ready but not deployed. Check: the site's tests and a deploy dry run.
+9. The Phase 3 naming check and manual checklist pass on the 1.0.0 release build before publishing. Check: Vinny, against `docs/manual-test.md`.
 
 ## Test stubs
 
-`CopyNamerTests`:
-- `firstNameIsTheOriginal`
-- `nextNameAddsANumberBeforeTheExtension`
-- `onlyTheLastExtensionSplits`
-- `dotFileHasNoExtension`
-- `trailingNumberRule` (as Finder's check shows)
-- `folderNameRule` (as Finder's check shows)
-- `longNameTrimsToFit255Bytes`
-- `trimKeepsWholeCharacters`
-- `trimDropsTrailingSpaces`
-
-`CopyEngineTests`:
-- `copiesAFile`
-- `nameCollisionKeepsBoth`
-- `folderAndPackageCollisionsKeepBoth`
-- `sourceAlreadyInDestinationGetsNextName`
-- `twoBatchesNeverShareAName`
-- `folderIntoItsOwnSubfolderFailsAndTheRestCopy`
-- `folderIntoItselfFails`
-- `missingDestinationFailsTheBatch`
-- `destinationThatDisappearsFailsTheRest`
-- `destinationThatIsAFileFailsTheBatch`
-- `missingAndRelativeSourcesAreReported`
-- `symbolicLinksCopyAsLinks`
-- `packagesCopyWhole`
-- `itemThatIsNotDownloadedIsSkipped`
-- `thousandItemsAllCopy`
-- `emojiAndAccentedNamesCopy`
-- `accentedNamesCollideAcrossNormalizationForms`
-- `longNameCollisionFits`
-- `privacyHintCoversProtectedFolders`
-- `errorsMapToFailures`
-- `copiesFiveGigabytes` (timing, off unless `OKURISAKI_TIMING=1`)
-
-`OtherVolumeTests`, off unless `OKURISAKI_VOLUMES=1`, each on exFAT, FAT32, and HFS+:
-- `collisionKeepsBoth`
-- `exclusiveRenameNeverReplaces`
-- `twoBatchesNeverReplaceEachOther`
-
-`CopyPermissionTests`, partly moved from `CopyEngineTests`:
-- `unwritableDestinationFailsTheBatch`
-- `lockedDestinationIsNotPermitted`
-- `unreadableSourceFailsAndTheRestCopy`
-- `folderWithUnreadableFileLeavesNothingBehind`
-- `folderOfLockedFilesThatFailsLeavesNothingBehind`
-- `lockedFileCopiesAndStaysLocked`
-- `lockedFolderCopiesAndStaysLocked`
-- `folderThatDeniesDeleteCopies`
-- `readOnlyFoldersCopy`
-
-`CopySummaryTests`:
-- `allCopiedTitles`
-- `partialBatchShowsBothCounts`
-- `nothingCopied`
-- `destinationProblems`
-- `failureMessages`
-- `folderNameDropsTrailingSlash`
-
-`RequestInboxTests`, added:
-- `sweepRemovesExpiredRequests`
-- `sweepKeepsFreshRequests`
-- `sweepRemovesLinksWithoutFollowingThem`
-- `sweepRemovesPipesAndEmptyFolders`
-- `sweepRemovesOversizedFiles`
-- `sweepRefusesALinkedInbox`
-- `sweepOfMissingInboxDoesNothing`
-
-`RequestValidatorTests`, added:
-- `brokenSymbolicLinkCountsAsFound`
-
-Manual checks are in `docs/manual-test.md`, and their results go in `tasks/todo.md` and the ADR.
+There's no app test target (the scheme explains why), and the Sparkle code is wiring with no logic of its own. Criteria 3, 4, and 7 are verified end to end. `release.sh` gets one red run per refusal and one green run. The review fixes get `scripts/test-release.sh`, which stops the real script at the build step with a stub `xcodegen`, and runs `notarize`, `stage_appcast`, and `copy_to_site` alone against stubs. Its cases ran red against the script as reviewed and green after the fix.

@@ -1,0 +1,74 @@
+# XcodeGen spec and the only source of truth for Okurisaki.xcodeproj, which git
+# ignores. Run `xcodegen generate` after changing this file or adding source files.
+#
+# Shared build settings live in Config/Base.xcconfig. It's attached to each target as
+# well as the project, because XcodeGen writes its own presets (such as SWIFT_VERSION
+# 5.0) into the project, and those would otherwise win over a project-level xcconfig.
+name: Okurisaki
+options:
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  OkurisakiKit:
+    path: Packages/OkurisakiKit
+targets:
+  Okurisaki:
+    type: application
+    platform: macOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OKURISAKI_BUNDLE_ID)
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Okurisaki.entitlements
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    dependencies:
+      - target: OkurisakiFinder
+      - package: OkurisakiKit
+        product: OkurisakiKit
+  OkurisakiFinder:
+    type: app-extension
+    platform: macOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: FinderExtension
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OKURISAKI_BUNDLE_ID).finder
+        INFOPLIST_FILE: FinderExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FinderExtension/OkurisakiFinder.entitlements
+    dependencies:
+      - package: OkurisakiKit
+        product: OkurisakiKit
+schemes:
+  Okurisaki:
+    build:
+      targets:
+        # Not built for the test action. Xcode's test action re-signs the app with
+        # test-host entitlements, including a read exception for all of /, and
+        # registers that copy with pluginkit. The package tests don't need the app.
+        Okurisaki: [run, profile, analyze, archive]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: OkurisakiKit/OkurisakiKitTests
+    archive:
+      config: Release

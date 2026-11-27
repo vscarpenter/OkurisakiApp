@@ -1,0 +1,17 @@
+# Generated from project.yml by XcodeGen. Run `xcodegen generate` to rebuild it.
+/Okurisaki.xcodeproj/
+
+# Build output
+/build/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+
+# Local signing settings, including your Team ID
+/Config/Local.xcconfig
+
+# Claude Code settings for this machine only
+/.claude/settings.local.json
+
+.DS_Store

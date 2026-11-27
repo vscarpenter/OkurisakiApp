@@ -13,13 +13,21 @@ let package = Package(
   name: "OkurisakiKit",
   platforms: [.macOS("27.0")],
   products: [
-    .library(name: "OkurisakiKit", targets: ["OkurisakiKit"])
+    .library(name: "OkurisakiKit", targets: ["OkurisakiKit"]),
+    // Only the host links the copy engine. The extension never copies anything.
+    .library(name: "CopyEngine", targets: ["CopyEngine"]),
   ],
   targets: [
     .target(name: "OkurisakiKit", swiftSettings: approachableConcurrency),
+    .target(name: "CopyEngine", swiftSettings: approachableConcurrency),
     .testTarget(
       name: "OkurisakiKitTests",
       dependencies: ["OkurisakiKit"],
+      swiftSettings: approachableConcurrency
+    ),
+    .testTarget(
+      name: "CopyEngineTests",
+      dependencies: ["CopyEngine"],
       swiftSettings: approachableConcurrency
     ),
   ]

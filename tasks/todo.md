@@ -112,8 +112,8 @@ The site re-review of those fixes confirmed every earlier finding fixed and foun
 ## Resuming From Here
 
 - Done: everything checked above, committed on `build/v1` (not pushed). The site's `release-1.0` branch holds the go-live pages, the fixes, and the 1.0.0 feed (`32787ef`), with the real DMG in its gitignored `downloads/`.
-- Next: in `~/Projects/okurisaki.com`, fast-forward `main` to `release-1.0` (`main` is 12 commits behind and still holds the held pages, so a deploy from it would take the download down). Download the DMG from the live site in Safari as the last Gatekeeper check, and run "Check for Updates…" in the installed app against the live feed.
+- Next: download the DMG from the live site in Safari as the last Gatekeeper check, and run "Check for Updates…" in the installed app against the live feed.
 - Installed now: the released 1.0.0, reinstalled from the DMG, with automatic checks on and automatic downloads off.
-- Blockers: none for the release. Pushing `build/v1` and `main` to the new GitHub remote waits for Vinny's go-ahead, and so does the site repo merge.
+- Blockers: none for the release. Pushing `build/v1` and `main` to the new GitHub remote waits for Vinny's go-ahead. The site repo's `main` was fast-forwarded to `release-1.0` at 6:38 PM, and its release check passes there.
 - Needs decision: relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, I8 with the `AGENTS.md` update, and Q20 when Vinny kept all three spec changes.
 - The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.

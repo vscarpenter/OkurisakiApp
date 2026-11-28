@@ -1,0 +1,7 @@
+// Copy this file to Local.xcconfig and fill in your own values. Git ignores Local.xcconfig.
+
+// Your Apple Developer Team ID, shown under Membership details at developer.apple.com/account.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Optional: build under your own bundle ID instead of the project's.
+// OKURISAKI_BUNDLE_ID = com.example.okurisaki

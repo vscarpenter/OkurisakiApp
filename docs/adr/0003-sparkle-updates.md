@@ -1,6 +1,6 @@
 # ADR 0003: Version 1 updates itself with Sparkle
 
-- Status: proposed. It's accepted when Vinny approves the Phase 4 checkpoint.
+- Status: accepted. Vinny published Okurisaki 1.0.0 with Sparkle updates on Nov. 27, 2026.
 - Date: Nov. 27, 2026
 - Tested on: macOS 27.2.1, Xcode 27.2, Swift 6.4.2, Sparkle 2.10.1
 

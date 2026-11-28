@@ -25,7 +25,7 @@ Spec: `tasks/spec.md`. ADR: `docs/adr/0003-sparkle-updates.md`. Vinny approved t
 - [x] Real 1.0.0 built with `release.sh` from commit `80c82d6`, into a scratch site while the site re-review ran, so it can be copied into the site checkout afterward. The first run stopped at `hdiutil create` with "Resource busy" and left the site untouched. The same call worked a minute later, so the cause was transient. The rerun at 16:36 passed: both notarizations Accepted, Gatekeeper and the tickets checked on the DMG and the app inside it, and a signed appcast entry. This is the rewritten script's first green run with real tools (R3). DMG SHA-256 `9f64ba082339ed2b271301e2ba61b4d7b29768265b5734b3aa2ab9471642909f`, in `build/release/1.0.0-20261127-163634/`
 - [x] Copied the DMG and notes into the site's gitignored `downloads/`, and committed the appcast on `release-1.0` as `32787ef`
 - [x] Pre-publish gate with Vinny (below), Nov. 27, 2026
-- [ ] Publish: Vinny runs it himself, after the site re-review and the appcast commit on `release-1.0`
+- [x] Published by Vinny on Nov. 27, 2026, at 6:37 PM Central, from the site's `release-1.0` branch. The live DMG has the same SHA-256 as the build (`9f64ba08…`), Gatekeeper accepts it as Notarized Developer ID, and its ticket validates. The live `appcast.xml` is byte for byte the one in `32787ef`, and the live `index.html` and `privacy.html` match `release-1.0`. The release notes return 404, as intended
 
 ## Pre-publish gate
 
@@ -112,8 +112,8 @@ The site re-review of those fixes confirmed every earlier finding fixed and foun
 ## Resuming From Here
 
 - Done: everything checked above, committed on `build/v1` (not pushed). The site's `release-1.0` branch holds the go-live pages, the fixes, and the 1.0.0 feed (`32787ef`), with the real DMG in its gitignored `downloads/`.
-- Next: Vinny publishes. In `~/Projects/okurisaki.com`, merge `release-1.0` into `main`, run `bash deploy.sh --dryrun`, then `bash deploy.sh`, and download the DMG from the live site as the last Gatekeeper check. Then ADR 0003 moves to accepted.
+- Next: in `~/Projects/okurisaki.com`, fast-forward `main` to `release-1.0` (`main` is 12 commits behind and still holds the held pages, so a deploy from it would take the download down). Download the DMG from the live site in Safari as the last Gatekeeper check, and run "Check for Updates…" in the installed app against the live feed.
 - Installed now: the released 1.0.0, reinstalled from the DMG, with automatic checks on and automatic downloads off.
-- Blockers: publishing, which is Vinny's. Pushing `build/v1` to the new GitHub remote waits for his go-ahead too.
+- Blockers: none for the release. Pushing `build/v1` and `main` to the new GitHub remote waits for Vinny's go-ahead, and so does the site repo merge.
 - Needs decision: relaunching during a copy (N17), the forged-request cases (dashboard Q14), and the Phase 1 ledger, `tasks/implementation-notes.md` (Q15). I2 closed with the gate's step 5, I8 with the `AGENTS.md` update, and Q20 when Vinny kept all three spec changes.
 - The Phase 3 reviewer's scratch builds, about 200 MB, are still in the system temp folder as `review-build` and `review-probe-build`, waiting for Vinny.
